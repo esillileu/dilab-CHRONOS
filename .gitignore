@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Environments
+.env
+.venv
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Datasets & Models (Large Files)
+*.pkl
+*.jsonl
+*.json
+*.csv
+*.db
+*.pt
+*.pth
+*.bin
+*.safetensors
+dataset/
+save_models/
+outputs/
+
+# Logs
+logs/
+runs/
+*.log
+*.txt
