@@ -76,17 +76,3 @@ bash scripts/run_decoder_mascqa.sh
 bash scripts/run_decoder_matscinlp.sh
 
 ```
-
-## 📜 Citation
-
-If you use this code or dataset, please cite our paper:
-
-```bibtex
-@article{chronos2026,
-  title={CHRONOS: Chronology-Grounded Continued Pre-training for Language Model Adaptation to Materials Science},
-  author={Anonymous},
-  journal={Submitted to ACL},
-  year={2026}
-}
-
-```
