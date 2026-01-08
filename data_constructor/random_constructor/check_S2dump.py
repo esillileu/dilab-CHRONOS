@@ -101,7 +101,6 @@ def main():
 if __name__ == "__main__":
     main()
 
-
 """
 [release] 2025-12-09
 Using DUMP_URL = https://ai2-s2ag.s3.amazonaws.com/staging/2025-12-09/papers/20251212_080537_00178_ydedt_01126f64-13e6-4aea-a801-50215d5b...
@@ -136,33 +135,7 @@ Seen lines: 50,000
 [Example keys] ['corpusid', 'externalids', 'url', 'title', 'authors', 'venue', 'publicationvenueid', 'year', 'referencecount', 'citationcount', 'influentialcitationcount', 'isopenaccess', 's2fieldsofstudy', 'publicationtypes', 'publicationdate', 'journal']
 """
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # """
-# s2fieldsofstudy 필드 값 확인
 # """
 
 # import os, json, random, time, gzip, io, requests
@@ -172,7 +145,6 @@ Seen lines: 50,000
 # DATASETS_BASE = "https://api.semanticscholar.org/datasets/v1"
 # DATASET_NAME = "papers"
 
-# MAX_LINES = 100000  # 조금 넉넉히
 # MAX_EXAMPLES = 10
 
 # def load_keys(path):
@@ -231,13 +203,11 @@ Seen lines: 50,000
 #         if s2 is not None and len(examples) < MAX_EXAMPLES:
 #             examples.append(s2)
 
-#         # 카운팅(형태별 처리)
 #         if isinstance(s2, list):
 #             for x in s2:
 #                 if isinstance(x, str):
 #                     c[x] += 1
 #                 elif isinstance(x, dict):
-#                     # 자주 쓰는 키 후보들
 #                     for k in ("category", "name", "field", "label"):
 #                         if isinstance(x.get(k), str):
 #                             c[x[k]] += 1
@@ -258,38 +228,9 @@ Seen lines: 50,000
 # if __name__ == "__main__":
 #     main()
 
-
-
 """
 
 """
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 # import os
 # import json
@@ -300,9 +241,6 @@ Seen lines: 50,000
 # API_KEY_FILE = "api_key.txt"
 # DATASETS_BASE = "https://api.semanticscholar.org/datasets/v1"
 # DATASET_NAME = "papers"
-
-# # 네트워크 속도(메가비트/초) 가정값: 필요하면 바꿔
-# ASSUMED_Mbps = 200  # 예: 200 Mbps (~25 MB/s)
 
 # def load_keys(path="api.txt"):
 #     if not os.path.exists(path):
@@ -326,9 +264,6 @@ Seen lines: 50,000
 
 # def get_content_length(url, headers=None):
 #     """
-#     가능한 경우:
-#       1) HEAD의 Content-Length
-#       2) Range GET 0-0의 Content-Range에서 전체 길이 파싱
 #     """
 #     headers = headers or {}
 #     # 1) HEAD
@@ -408,7 +343,6 @@ Seen lines: 50,000
 #     per = []
 
 #     for i, url in enumerate(files, 1):
-#         size = get_content_length(url, headers=None)  # 다운로드 링크는 보통 공개, 헤더 불필요한 경우 많음
 #         if size is None:
 #             missing += 1
 #         else:
@@ -419,14 +353,12 @@ Seen lines: 50,000
 #     print("----")
 #     print(f"Total size (known): {human_bytes(total)}")
 #     if missing:
-#         print(f"Unknown size files : {missing} (HEAD/Range로 못 얻음)")
 
 #     if total > 0:
 #         sec = estimate_time(total, ASSUMED_Mbps)
 #         print(f"Assumed bandwidth  : {ASSUMED_Mbps} Mbps")
 #         print(f"ETA (download only): {fmt_hms(sec)}")
 
-#     # 저장(나중에 다운로드 스크립트에 재사용)
 #     out = {
 #         "release_id": release_id,
 #         "dataset": DATASET_NAME,

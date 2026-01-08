@@ -1,10 +1,8 @@
 #!/bin/bash
 
-# model_save_dir은 필수 인자라 더미 경로를 주지만, 실제 모델 저장은 안 함
 model_save_dir=./ner/model/temp_ignore/
 cache_dir=.cache/
 
-# 평가할 체크포인트 리스트
 Load_Weight=(
     # "model.pt"
 
@@ -16,16 +14,14 @@ for load_weight in "${Load_Weight[@]}"; do
     echo "=================================================================="
 
     for model_name in scibert; do
-        arch=bert # architecture 루프 제거 및 고정
+        arch=bert
         
-        # 1. SOFC Slot Task (Fold 5 고정, LR 5e-5 고정)
         # 'sofc', 'sofc_slot', 'matscholar'
         # 5e-5 7.5e-5 1e-4
         for dataset in sofc sofc_slot; do
-            fold=5 # Fold 고정
+            fold=5
             echo "Running: $model_name $arch $dataset (Fold $fold)"
             
-            # --preds_save_dir 인자를 제거했습니다.
             CUDA_VISIBLE_DEVICES=0 python -u ./ner/ner.py \
                 --model_name $model_name \
                 --model_save_dir $model_save_dir \
@@ -51,9 +47,6 @@ for load_weight in "${Load_Weight[@]}"; do
             --seeds 0 1 2
     done
 done
-
-
-
 
 model_save_dir=./cls/model/
 preds_save_dir=./cls/preds/

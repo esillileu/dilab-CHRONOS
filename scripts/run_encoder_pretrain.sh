@@ -4,9 +4,9 @@
 CUDA_DEVICE=0
 num_epochs=3
 
-# data_path=./raw_data/datasets/preprocessed/Top-10/hop5_yeargap10_topk10
-# model_save_path=./pretraining/save_models_sy_hp/Top-10/hop5_yeargap10_topk10_${num_epochs}epoch
-# curriculum_num=5
+data_path=./raw_data/datasets/preprocessed/Top-10/hop5_yeargap10_topk10
+model_save_path=./pretraining/save_models/Top-10/hop5_yeargap10_topk10_${num_epochs}epoch
+curriculum_num=5
 
 
 # Whole Word Strategy

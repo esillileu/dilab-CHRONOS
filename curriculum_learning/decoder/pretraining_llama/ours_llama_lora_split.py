@@ -20,16 +20,13 @@ from transformers import (
     get_linear_schedule_with_warmup,
 )
 
-
 def ensure_dir(dir_path: str) -> str:
     Path(dir_path).mkdir(parents=True, exist_ok=True)
     return dir_path
 
-
 def _load_pickle(pkl_path: str) -> Dict[str, Any]:
     with open(pkl_path, "rb") as f:
         return pickle.load(f)
-
 
 def _load_json(json_path: str) -> Optional[Dict[str, Any]]:
     if not os.path.exists(json_path):
@@ -37,17 +34,14 @@ def _load_json(json_path: str) -> Optional[Dict[str, Any]]:
     with open(json_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
-
 def _is_sharded(obj: Any) -> bool:
     return isinstance(obj, dict) and obj.get("format") == "sharded_pkl_v1"
-
 
 def _set_module_requires_grad(module: Optional[torch.nn.Module], flag: bool) -> None:
     if module is None:
         return
     for p in module.parameters():
         p.requires_grad = flag
-
 
 def _trainable_param_count(model: torch.nn.Module) -> Tuple[int, int]:
     trainable, total = 0, 0
@@ -57,7 +51,6 @@ def _trainable_param_count(model: torch.nn.Module) -> Tuple[int, int]:
         if p.requires_grad:
             trainable += n
     return trainable, total
-
 
 def _load_tokenizer(model_name: str, cache_dir: str, hf_token: Optional[str]) -> Any:
     # transformers compatibility: newer uses token=..., older uses use_auth_token=...
@@ -79,14 +72,12 @@ def _load_tokenizer(model_name: str, cache_dir: str, hf_token: Optional[str]) ->
         tok.pad_token = tok.eos_token
     return tok
 
-
 def _load_model(
     model_name: str,
     cache_dir: str,
     hf_token: Optional[str],
     torch_dtype: Optional[torch.dtype],
 ) -> Any:
-    # Flash Attention이 사용 가능한지 확인 (패키지 설치 여부 + GPU 호환성)
     use_flash = False
     try:
         import flash_attn
@@ -114,7 +105,6 @@ def _load_model(
             attn_implementation=attn_impl
         )
 
-
 def _maybe_resize_embeddings(model: Any, tokenizer: Any) -> Tuple[bool, int, int]:
     old_vs = int(model.get_input_embeddings().weight.shape[0])
     new_vs = int(len(tokenizer))
@@ -122,7 +112,6 @@ def _maybe_resize_embeddings(model: Any, tokenizer: Any) -> Tuple[bool, int, int
         model.resize_token_embeddings(new_vs)
         return True, old_vs, new_vs
     return False, old_vs, new_vs
-
 
 def count_blocks_for_hop(hop_dir: str, train_pkl_path: str) -> int:
     """Count number of fixed-length blocks for a hop.
@@ -144,7 +133,6 @@ def count_blocks_for_hop(hop_dir: str, train_pkl_path: str) -> int:
         return total
 
     return len(obj.get("input_ids", []))
-
 
 class HopBlocksIterableDataset(IterableDataset):
     """Streams fixed-length blocks from train_data.pkl.
@@ -202,7 +190,6 @@ class HopBlocksIterableDataset(IterableDataset):
                     )
                 yield torch.tensor(b, dtype=torch.long)
 
-
 class CombinedHopDataset(IterableDataset):
     """Combine multiple hop datasets into one, optionally shuffling hop order.
     
@@ -229,14 +216,12 @@ class CombinedHopDataset(IterableDataset):
         for ds in datasets:
             yield from ds
 
-
 def collate_fixedlen(batch: List[torch.Tensor]) -> Dict[str, torch.Tensor]:
     input_ids = torch.stack(batch, dim=0)
     # fixed-length blocks with drop_remainder => no padding
     attention_mask = torch.ones_like(input_ids)
     labels = input_ids.clone()
     return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
-
 
 def build_optimizer(model: torch.nn.Module, lr: float, weight_decay: float) -> torch.optim.Optimizer:
     no_decay_keys = ("bias", "LayerNorm.weight", "layernorm.weight", "norm.weight")
@@ -253,7 +238,6 @@ def build_optimizer(model: torch.nn.Module, lr: float, weight_decay: float) -> t
         {"params": no_decay_params, "weight_decay": 0.0},
     ]
     return torch.optim.AdamW(groups, lr=lr, betas=(0.9, 0.98), eps=1e-6)
-
 
 def main() -> None:
     parser = ArgumentParser()
@@ -851,7 +835,6 @@ def main() -> None:
             tokenizer.save_pretrained(final_dir)
     
     writer.close()
-
 
 if __name__ == "__main__":
     main()

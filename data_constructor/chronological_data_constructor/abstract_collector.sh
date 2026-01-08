@@ -1,6 +1,5 @@
 #!/bin/bash
 
-# 4-Hop 디렉토리들의 nodes를 순차적으로 처리하는 스크립트
 BASE_DIR="/data/Top-5"
 SCRIPT="abstract_collector.py"
 
@@ -13,7 +12,6 @@ DIRS=(
     "hop5_yeargap10_topk5"
 )
 
-# 각 디렉토리 순차 처리
 for dir in "${DIRS[@]}"; do
     NODES_DIR="${BASE_DIR}/${dir}/nodes"
     
@@ -29,7 +27,6 @@ for dir in "${DIRS[@]}"; do
         continue
     fi
     
-    # abstract_collector.py 실행
     python ${SCRIPT} --nodes_dir "${NODES_DIR}"
     
     EXIT_CODE=$?
@@ -41,7 +38,6 @@ for dir in "${DIRS[@]}"; do
     
     echo ""
 done
-
 
 echo "================================================"
 echo "All processing completed!"

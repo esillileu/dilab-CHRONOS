@@ -23,7 +23,6 @@ import random
 from masking_strategy import DataCollatorForWholeWordMask_custom
 from datetime import datetime
 
-
 if torch.cuda.is_available():
     device = torch.device('cuda')
 else:
@@ -91,7 +90,7 @@ parser.add_argument('--step_batch_size', default = 128, type = int)
 parser.add_argument('--masking_ratio', default=0.4, type=float)
 parser.add_argument('--masking_strategy', default="random", type = str)
 parser.add_argument('--num_epochs', default=3, type=int, help="Total number of training epochs")
-parser.add_argument('--data_path', default="./raw_data/melt/train_data.pkl", type = str)
+parser.add_argument('--data_path', default="./raw_data/train_data.pkl", type = str)
 
 parser.add_argument('--curriculum_num', default=3, type = int)
 parser.add_argument('--extra_masking', default=0.2, type = float)
@@ -100,8 +99,6 @@ parser.add_argument('--save_steps', default=1000, type=int, help="Save checkpoin
 parser.add_argument('--model_save_path', default="./pretraining/save_models/", type = str)
 parser.add_argument('--tb_root', default="tb", type=str, help="TensorBoard root dir under model_save_path (e.g., tb)")
 
-
-
 args = parser.parse_args()
 
 model_revision = 'main'
@@ -109,10 +106,8 @@ model_name = 'allenai/scibert_scivocab_uncased'
 #model_name = "bert-base-uncased"
 cache_dir = ensure_dir(args.cache_dir) if args.cache_dir else None
 
-# writer = SummaryWriter(comment=f" || MELT_128 || {args.batch_size}_{args.lr}_{args.masking_strategy}_{args.masking_ratio}")
-# (1) 실험명: 주요 인자 조합으로 식별 가능하게
 run_name = (
-    f"MELT_128"
+    f"ours_128"
     f"_bs{args.batch_size}"
     f"_lr{args.lr:g}"
     f"_{args.masking_strategy}"
@@ -123,14 +118,11 @@ run_name = (
     f"_ep{args.num_epochs}"
 )
 
-# (2) 같은 실험을 여러 번 돌릴 때 충돌 방지용 timestamp(선택)
 run_name = run_name + "_" + datetime.now().strftime("%Y%m%d_%H%M%S")
 
-# (3) model_save_path 내부에 tb 디렉토리 생성
 tb_dir = os.path.join(args.model_save_path, args.tb_root, run_name)
 ensure_dir(tb_dir)
 
-# (4) TensorBoard 로그를 해당 디렉토리에 기록
 writer = SummaryWriter(log_dir=tb_dir)
 print(f"[TensorBoard] log_dir = {tb_dir}")
 
@@ -188,7 +180,6 @@ class MSC_Dataset_for_concept(torch.utils.data.Dataset):
         #return len(self.inp['input_ids'])
         return len(self.inp['input_ids'])
 
-
 def concept_masking(origin_input_ids, input_ids, labels, concept_positions, masking_ratio = 0.4, masked_concept_freq = None):
     batch_size = input_ids.size(0)
     
@@ -224,10 +215,7 @@ def concept_masking(origin_input_ids, input_ids, labels, concept_positions, mask
                     replace = torch.randint(0, 31090, (p[1] - p[0],)).cuda()
                     input_ids[i, p[0] : p[1]] = replace
 
-
     return input_ids, labels, masked_concept_token, concept_masked_position
-
-
 
 def random_masking(origin_input_ids, input_ids, labels, concept_positions, masking_ratio = 0.4, masked_concept_freq = None):
     batch_size = input_ids.size(0)
@@ -255,7 +243,6 @@ def random_masking(origin_input_ids, input_ids, labels, concept_positions, maski
                     input_ids[i, p] = replace
 
     return input_ids, labels, masked_concept_token, concept_masked_position
-
 
 def concept_masking_curriculum(origin_input_ids, input_ids, labels, concept_positions, mat_dict, masking_ratio = 0.4, masked_concept_freq = None):
     batch_size = input_ids.size(0)
@@ -305,7 +292,6 @@ def concept_masking_curriculum(origin_input_ids, input_ids, labels, concept_posi
                     replace = torch.randint(0, 31090, (p[1] - p[0],)).cuda()
                     input_ids[i, p[0] : p[1]] = replace
 
-
     return input_ids, concept_masked_position, masked_concept_token, concept_masked_position
 
         
@@ -348,7 +334,6 @@ curriculum_step = total_steps // 10
 #curriculum_step = 937
 #curriculum_step = 3000
 
-
 print(total_steps)
 
 optimizer_scheduler = get_linear_schedule_with_warmup(
@@ -366,12 +351,11 @@ wt_list = []
 
 if "curriculum" in args.masking_strategy:
     print("curriculum_rel!")
-    with open("./raw_data/melt/curriculum_%d.pkl"%args.curriculum_num, "rb") as f:
+    with open("./raw_data/curriculum_%d.pkl"%args.curriculum_num, "rb") as f:
         curriculum_dict = pickle.load(f)
 
     for c in curriculum_dict:
         print(len(c))
-
 
 masked_concept_freq = None
 LM_LOSS = 0.
@@ -433,10 +417,8 @@ while(iteration < total_steps):
             else:
                 step_masked_input_ids, step_labels, masked_concept_token, concept_masked_position = concept_masking(step_origin_input_ids, step_masked_input_ids, step_labels, step_concept_positions, masking_ratio = args.masking_ratio, masked_concept_freq = masked_concept_freq)
 
-
         else:
             step_masked_input_ids = step_whole_masked_input_ids
-
 
         masked_token_num = len(step_masked_input_ids[step_masked_input_ids == mask_tok])
 
@@ -491,12 +473,7 @@ while(iteration < total_steps):
             ACC = 0.
             CONCEPT_ACC = 0.
 
-        # if iteration % curriculum_step == 0:
-        #     PATH = args.model_save_path + '/MELT_128_%d_%s_%d_time_all_baseline_hop5_%f_epoch5.pt' %(int(iteration), args.masking_strategy, args.curriculum_num, round(args.masking_ratio,2))
-        #     print("save the model")
-        #     torch.save(model.state_dict(), PATH)
         
-        # 1) 기존 curriculum_step 저장 (파일명 개선)
         if iteration % curriculum_step == 0:
             PATH = args.model_save_path + '/curriculum_%s_ratio%.2f_lr%s_c%d_step%06d.pt' % (
                 args.masking_strategy,
@@ -508,7 +485,6 @@ while(iteration < total_steps):
             print(f"save the model (curriculum): {PATH}")
             torch.save(model.state_dict(), PATH)
         
-        # 2) 신규 k-step 저장 (추가)
         if iteration % args.save_steps == 0:
             PATH = args.model_save_path + '/baseline_%s_ratio%.2f_lr%s_step%06d.pt' % (
                 args.masking_strategy,
@@ -518,9 +494,3 @@ while(iteration < total_steps):
             )
             print(f"save the model (k-step): {PATH}")
             torch.save(model.state_dict(), PATH)
-
-'''
-PATH = args.model_save_path + '/MELT_128_%d_%s_%d_time_all_baseline_hop5_%f.pt' %(int(iteration) + 1, args.masking_strategy, args.curriculum_num, round(args.masking_ratio,2))
-print("save the model")
-torch.save(model.state_dict(), PATH)
-'''

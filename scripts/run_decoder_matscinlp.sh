@@ -5,30 +5,22 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export TOKENIZERS_PARALLELISM=false
 
 # =========================================================
-# 1. 사용자 설정
 # =========================================================
 
 CUDA_DEVICE=0
 
-# [HuggingFace Token - Base 모델 다운로드용]
 export HF_TOKEN="TOKEN"
 
 # =========================================================
-# 2. 실험 모드 선택 (하나만 활성화)
 # =========================================================
 
 # ─────────────────────────────────────────────────────────
-# [Mode 1] Stacked LoRA (권장 - CHRONOS 효과 분석용)
-#   - CPT LoRA: frozen (도메인 지식 보존)
-#   - SFT LoRA: trainable (태스크 적응)
 # ─────────────────────────────────────────────────────────
 MODE="stacked_lora"
 BASE_MODEL="meta-llama/Llama-3.2-1B"
 CPT_ADAPTER_PATH="./pretraining_llama/save_models/CPT_DIR/final_model"
 
-
 # # ─────────────────────────────────────────────────────────
-# # [Mode 2] Single LoRA (CPT 없이 SFT만 LoRA)
 # # ─────────────────────────────────────────────────────────
 # MODE="single_lora"
 # BASE_MODEL="meta-llama/Llama-3.2-1B"
@@ -42,14 +34,12 @@ CPT_ADAPTER_PATH="./pretraining_llama/save_models/CPT_DIR/final_model"
 # CPT_ADAPTER_PATH=""
 
 # # ─────────────────────────────────────────────────────────
-# # [Mode 4] Full Fine-tuning Baseline (원본 Llama)
 # # ─────────────────────────────────────────────────────────
 # MODE="full_ft_baseline"
 # BASE_MODEL="meta-llama/Llama-3.2-1B"
 # CPT_ADAPTER_PATH=""
 
 # =========================================================
-# 3. 학습 하이퍼파라미터
 # =========================================================
 
 # [Training]
@@ -62,31 +52,25 @@ MAX_NEW_TOKENS=64
 SEED=42
 EPOCH=20
 
-# [Data Split - 고정 분할]
-TRAIN_SIZE=0.01         # 전체의 20%를 train으로
-TEST_SIZE=""            # TEST_SIZE="" 로 설정하면 train 외 전체를 test로 사용
-# TEST_SIZE=0.2         # 전체의 20%를 test로 (나머지 60%는 unused)
-
+TRAIN_SIZE=0.01
+TEST_SIZE=""
 
 # =========================================================
-# 4. SFT LoRA 설정
 # =========================================================
 
-SFT_LORA_TARGET="attn"    # "attn" (기본) or "attn_mlp"
+SFT_LORA_TARGET="attn"
 SFT_LORA_R=32
 SFT_LORA_ALPHA=64
 SFT_LORA_DROPOUT=0.1
 
 # =========================================================
-# 5. 기능 스위치
 # =========================================================
 
-USE_FLASH_ATTN=1          # 1: 활성화, 0: 비활성화
-GRADIENT_CHECKPOINTING=1  # 1: 활성화 (메모리 절약)
-EVAL_EACH_EPOCH=0         # 1: 매 에폭 평가, 0: 마지막만
+USE_FLASH_ATTN=1
+GRADIENT_CHECKPOINTING=1
+EVAL_EACH_EPOCH=0
 
 # =========================================================
-# 6. 인자 구성
 # =========================================================
 
 ARGS=(
@@ -105,7 +89,6 @@ ARGS=(
     --run_name "$MODE"
 )
 
-# Test size 설정 (비어있지 않으면 추가)
 if [ -n "$TEST_SIZE" ]; then
     ARGS+=(--test_size "$TEST_SIZE")
     echo ">>> Fixed split: train=$TRAIN_SIZE, test=$TEST_SIZE"
@@ -131,7 +114,6 @@ if [ "$EVAL_EACH_EPOCH" -eq 1 ]; then
 fi
 
 # =========================================================
-# 7. 모드별 설정
 # =========================================================
 
 case "$MODE" in
@@ -175,7 +157,6 @@ case "$MODE" in
 esac
 
 # =========================================================
-# 8. 실행
 # =========================================================
 
 echo ""
@@ -209,6 +190,6 @@ echo "SFT Complete!"
 if [ -n "$CPT_ADAPTER_PATH" ]; then
     echo "Results saved to: ${CPT_ADAPTER_PATH%/final_model}/${MODE}_sft.txt"
 else
-    echo "Results saved to: ./temp_sy_llama.txt (base model) or model folder"
+    echo "Results saved to: ./temp_llama.txt (base model) or model folder"
 fi
 echo "=============================================="

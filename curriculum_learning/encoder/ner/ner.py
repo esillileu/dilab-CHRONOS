@@ -24,7 +24,6 @@ from transformers import (
     AdamW,
 )
 
-
 if torch.cuda.is_available():
     device = torch.device('cuda')
 else:
@@ -32,11 +31,9 @@ else:
 
 print('using device:', device)
 
-
 def ensure_dir(dir_path):
     Path(dir_path).mkdir(parents=True, exist_ok=True)
     return dir_path
-
 
 parser = ArgumentParser()
 parser.add_argument('--model_name', choices=['scibert', 'matscibert', 'bert'], required=True, type=str)
@@ -72,7 +69,6 @@ else:
 
 to_normalize = args.to_normalize
 print(to_normalize)
-
 
 dataset_name = args.dataset_name
 fold_num = args.fold_num
@@ -128,7 +124,6 @@ tokenizer_kwargs = {
 #else:
 tokenizer = AutoTokenizer.from_pretrained(model_name, **tokenizer_kwargs)
 
-
 def remove_zero_len_tokens(X, y):
     new_X, new_y = [], []
     for sent, labels in zip(X, y):
@@ -142,7 +137,6 @@ def remove_zero_len_tokens(X, y):
         new_X.append(new_sent)
         new_y.append(new_labels)
     return new_X, new_y
-
 
 train_X, train_y = remove_zero_len_tokens(train_X, train_y)
 val_X, val_y = remove_zero_len_tokens(val_X, val_y)
@@ -162,7 +156,6 @@ def encode_tags(tags, encodings):
         encoded_labels.append(doc_enc_labels.tolist())
     return encoded_labels
 
-
 train_labels = encode_tags(train_y, train_encodings)
 val_labels = encode_tags(val_y, val_encodings)
 test_labels = encode_tags(test_y, test_encodings)
@@ -170,7 +163,6 @@ test_labels = encode_tags(test_y, test_encodings)
 train_encodings.pop('offset_mapping')
 val_encodings.pop('offset_mapping')
 test_encodings.pop('offset_mapping')
-
 
 class NER_Dataset(torch.utils.data.Dataset):
     def __init__(self, inp, labels):
@@ -185,13 +177,11 @@ class NER_Dataset(torch.utils.data.Dataset):
     def __len__(self):
         return len(self.labels)
 
-
 train_dataset = NER_Dataset(train_encodings, train_labels)
 val_dataset = NER_Dataset(val_encodings, val_labels)
 test_dataset = NER_Dataset(test_encodings, test_labels)
 
 #print(train_dataset[0])
-
 
 config_kwargs = {
     'num_labels': num_labels,
@@ -200,7 +190,6 @@ config_kwargs = {
     'use_auth_token': None,
 }
 config = AutoConfig.from_pretrained(model_name, **config_kwargs)
-
 
 def compute_metrics(p):
     predictions, labels = p
@@ -233,7 +222,6 @@ def compute_metrics(p):
     results['macro_f1'] = macro_f1 / 100
     results['micro_f1'] = conlleval.metrics(counts)[0].fscore
     return results
-
 
 metric_for_best_model = 'macro_f1' if dataset_name[:4] == 'sofc' else 'micro_f1'
 other_metric = 'micro_f1' if metric_for_best_model == 'macro_f1' else 'macro_f1'
@@ -358,7 +346,6 @@ for lr in args.lm_lrs:
 
             for split, preds in zip(['val', 'test'], [val_preds, test_preds]):
                 file_path = os.path.join(preds_save_dir, f'{split}_{args.model_name}_{arch}_{lr}_{SEED}.pkl')
-                # pickle.dump(preds, open(file_path, 'wb')) # 피클 저장도 굳이 안하려면 주석 처리 유지
 
     if np.mean(val_acc) > best_val:
         best_val = np.mean(val_acc)
@@ -378,42 +365,32 @@ for lr in args.lm_lrs:
 # print(f'best_val {metric_for_best_model}: {best_val_acc_list}')
 # print(f'best_test {metric_for_best_model}: {best_test_acc_list}')
 
-# # [수정] 결과 저장 경로 설정
-# # 폴더가 없으면 자동으로 생성하는 로직 추가 (안전을 위해)
 # save_dir = './ner/results'
 # if not os.path.exists(save_dir):
 #     os.makedirs(save_dir)
 
-# # 파일명: res_scibert.txt 형태로 저장됨
 # p = os.path.join(save_dir, f'res_{args.model_name}.txt')
 
-# # "a" 모드로 열어서 결과 한 줄 추가 (이어쓰기)
 # with open(p, "a", encoding='utf-8') as f:
 #     f.write(f'{args.load_weights} | {dataset_name} | Best_val : {best_val} | Best_test : {np.mean(best_test_acc_list)} | Val {best_val_acc_list} | Test {best_test_acc_list} | Other Val {best_val_oth_list} | Test {best_test_oth_list} | Best lr : {best_lr} | to_noramlize : {to_normalize}\n')
-
 
 print(args.model_name, dataset_name, args.architecture)
 print(f'best_lr: {best_lr}')
 print(f'best_val: {best_val}')
 
-# === [최종 수정] 전체 경로 포함 가독성 포맷 ===
 save_dir = './ner/results'
 if not os.path.exists(save_dir):
     os.makedirs(save_dir)
 
-# 파일명: res_scibert.txt 등
 p = os.path.join(save_dir, f'res_{args.dataset_name}.txt')
 
-# 전체 경로를 그대로 사용
 target_checkpoint = args.load_weights if args.load_weights else "No_Checkpoint"
 avg_test_score = np.mean(best_test_acc_list)
 
-# 소수점 4자리 포맷팅
 fmt = lambda x: f"{x:.4f}"
 val_seeds_fmt = [fmt(x) for x in best_val_acc_list]
 test_seeds_fmt = [fmt(x) for x in best_test_acc_list]
 
-# 출력 문자열 생성 (전체 경로를 최상단에 배치)
 log_content = (
     f"\n{'='*80}\n"
     f"📌 Checkpoint : {target_checkpoint}\n"
@@ -427,9 +404,7 @@ log_content = (
     f"{'='*80}\n"
 )
 
-# 화면 출력
 print(log_content)
 
-# 파일 저장 (Append 모드)
 with open(p, "a", encoding='utf-8') as f:
     f.write(log_content)

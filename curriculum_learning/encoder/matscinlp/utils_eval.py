@@ -14,7 +14,6 @@ question_type_dict = {'ner':0,'pc':1,'rc':2,'ee':3,'sar':4,'sc':5,'sf':6}
 default_sample_num = 2
 dir_path = './dataset'
 
-# [추가] 전역 시드 설정 (안전장치)
 SEED = 42
 
 class CustomDataset(torch.utils.data.Dataset):
@@ -664,7 +663,6 @@ def format_data(datasets, tasks, explanation = 0, res_dict = None, lower=True):
         df['answers'] = df['answers'].apply(lambda x:x.lower())
     return df
 
-# [수정] split_data 함수: test_size 처리 및 3분할 로직 적용 (Train/Test/Unused)
 def split_data(df, setting = 'ood', train_size = 0.05, test_size = None, even_split = False):
     train_df, test_df = None, None
     
@@ -746,7 +744,6 @@ def split_data(df, setting = 'ood', train_size = 0.05, test_size = None, even_sp
             test_df_list  = []
             for qtype in df['qtypes'].unique():
                 tmp_df = df[df.qtypes==qtype]
-                # [수정] 3분할 로직 적용
                 tmp_train_df, tmp_test_df = get_train_test_split(tmp_df, train_size)
                 
                 train_df_list.append(tmp_train_df)
@@ -870,7 +867,6 @@ def get_res_dict(df):
             res_dict['sf_type_dict'] = answer_map
     return res_dict
 
-# [수정] test_size 인자 추가
 def build_dataloader(max_length = 512, batch_size = 4, tasks = [0,1,2,3,4,5,6], explanation = 0, setting = 'ood', train_size = 0.25, base_model = 'matscibert', explanation_type = 'choice', even_split = False, test_size = None):
     datasets = ['matscholar.json','sofc_token.json','synthesis_procedures.json','sc_comics.json','glass_non_glass.json','structured_re.json','synthesis_actions.json','sofc_sent.json']
     lower = True
@@ -890,8 +886,7 @@ def build_dataloader(max_length = 512, batch_size = 4, tasks = [0,1,2,3,4,5,6], 
         tokenizer = AutoTokenizer.from_pretrained('batterydata/batterybert-uncased')
     elif (base_model=='basebert'or 'bert' or 'ourbert_base'):
         tokenizer = AutoTokenizer.from_pretrained("bert-base-uncased")
-    # [추가] melt 모델에 대한 tokenizer 처리 (matscibert와 동일하거나 유사할 것으로 추정)
-    elif (base_model=='melt'):
+    elif (base_model=='ours'):
         tokenizer = AutoTokenizer.from_pretrained("m3rg-iitd/matscibert")
     else:
         # Fallback or raise error
@@ -909,7 +904,6 @@ def build_dataloader(max_length = 512, batch_size = 4, tasks = [0,1,2,3,4,5,6], 
     res_dict['explanation_type'] = explanation_type
     df = format_data(datasets, tasks, explanation, res_dict, lower)
     
-    # [수정] split_data에 test_size 전달
     train_df, test_df = split_data(df, setting, train_size, test_size, even_split)
     
     print('train_size = {} test_size = {}'.format(len(train_df),len(test_df)))
@@ -923,8 +917,6 @@ def build_dataloader(max_length = 512, batch_size = 4, tasks = [0,1,2,3,4,5,6], 
     #     train_dataset, 
     #     batch_size=batch_size, 
     #     shuffle=True, 
-    #     num_workers=4,      # CPU 코어 4개를 써서 미리 데이터 로딩 (A6000급이면 4~8 추천)
-    #     pin_memory=True     # CPU->GPU 전송 속도 향상
     # )
     # test_loader = torch.utils.data.DataLoader(
     #     test_dataset, 

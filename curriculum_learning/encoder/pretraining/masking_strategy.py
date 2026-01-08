@@ -89,7 +89,6 @@ class DataCollatorForWholeWordMask_custom(DataCollatorForWholeWordMask):
         inputs, labels = self.torch_mask_tokens(batch_input, batch_mask)
         return {"origin_input_ids": real_batch_input, "input_ids": inputs, "labels": labels, "concept_positions" : concept_position}
 
-
     def torch_mask_tokens(self, inputs: Any, mask_labels: Any) -> Tuple[Any, Any]:
         """
         Prepare masked tokens inputs/labels for masked language modeling: 80% MASK, 10% random, 10% original. Set
@@ -305,7 +304,7 @@ class create_dataset(Dataset):
             self.datas = pickle.load(f)
         self.tokenizer = tokenizer
     def __len__(self):
-        # 데이터 전체의 사이즈 반환
+        #    
         return len(self.datas)
         
     def random_masking(self, cpt_masked_sentence, adjusting_mask_prob, mask_count):
@@ -318,7 +317,7 @@ class create_dataset(Dataset):
                 if random.random() <= adjusting_mask_prob:
                     lm_position.append(id_position+1)
                     mask_count += 1
-                    label_mask_.append(False)  # masking 할거면 false
+                    label_mask_.append(False)  # masking  false
                     if random.random() >= 0.2:
                         masked_sentence.append(self.tokenizer.mask_token_id)
                     elif random.random() <= 0.5:
@@ -330,7 +329,7 @@ class create_dataset(Dataset):
                     masked_sentence.append(id)
             else:
                 if id == self.tokenizer.mask_token_id:
-                    label_mask_.append(False)  # 이미 mask token이면 false
+                    label_mask_.append(False)  #  mask token false
                 else:
                     label_mask_.append(True)
                 masked_sentence.append(id)
@@ -339,7 +338,7 @@ class create_dataset(Dataset):
 
     def __getitem__(self, idx):
         #datapoint = self.datas[idx]
-        # 학습할 corpus에 있는 concept 찾고
+        #  corpus  concept 
         datapoint = self.datas[idx]
         mask_count = 0
         masked_sentence, label_mask_, lm_position, mask_count = self.random_masking(datapoint['encoded_txt'], 0.15, mask_count)

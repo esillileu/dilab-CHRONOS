@@ -8,17 +8,17 @@ Features:
 
 Usage Examples:
     # Full fine-tuning (baseline)
-    python main_llama_sft.py --load_weight meta-llama/Llama-3.2-1B --train_size 0.2
+    python main_llama_lora.py --load_weight meta-llama/Llama-3.2-1B --train_size 0.2
 
     # Stacked LoRA (recommended for CHRONOS)
-    python main_llama_sft.py \
+    python main_llama_lora.py \
         --load_weight meta-llama/Llama-3.2-1B \
         --cpt_adapter_path ./outputs/cpt_lora/final_model \
         --use_lora_sft \
         --train_size 0.2 --test_size 0.2
 
     # Single LoRA (no CPT adapter)
-    python main_llama_sft.py \
+    python main_llama_lora.py \
         --load_weight meta-llama/Llama-3.2-1B \
         --use_lora_sft \
         --train_size 0.2
@@ -51,20 +51,17 @@ from utils_llama_lora import (
     DEFAULT_DIR_PATH,
 )
 
-
 # ============================================================================
-# Output Path Utilities (기존 main_llama_g.py 방식 유지)
 # ============================================================================
 
-def get_log_txt_path(load_weight: str, cpt_adapter_path: str = None, default: str = "temp_sy_llama.txt") -> Path:
+def get_log_txt_path(load_weight: str, cpt_adapter_path: str = None, default: str = "llama.txt") -> Path:
     """
-    기존 방식 유지: 모델 경로 기반으로 결과 파일 경로 결정
+      :       
     
-    - Base 모델 (meta-llama/...): ./temp_sy_llama.txt
-    - CPT 모델: 모델 폴더 내 {폴더명}.txt
-    - Stacked LoRA: CPT adapter 폴더 내 {폴더명}_sft.txt
+    - Base  (meta-llama/...): ./llama.txt
+    - CPT :    {}.txt
+    - Stacked LoRA: CPT adapter   {}_sft.txt
     """
-    # Stacked LoRA 모드: CPT adapter 경로 기준
     if cpt_adapter_path:
         p = Path(cpt_adapter_path).expanduser()
         if p.name == "final_model":
@@ -73,18 +70,15 @@ def get_log_txt_path(load_weight: str, cpt_adapter_path: str = None, default: st
             folder = p
         return folder / f"{folder.name}_sft.txt"
     
-    # Base 모델 (HuggingFace 경로)
     if not load_weight or load_weight.startswith("meta-llama/") or "/" not in load_weight:
         return Path(default)
     
-    # 로컬 CPT 모델
     p = Path(load_weight).expanduser()
     if p.name == "final_model":
         folder = p.parent
     else:
         folder = p
     return folder / f"{folder.name}.txt"
-
 
 # ============================================================================
 # Optional Dependencies
@@ -117,7 +111,6 @@ except ImportError:
     f1_score = None
     print("[Warning] sklearn not available, f1_score will not work")
 
-
 # ============================================================================
 # Logger Setup
 # ============================================================================
@@ -149,7 +142,6 @@ def setup_logger(name: str, log_dir: str = "./log_dir", level=logging.INFO) -> l
     
     return logger
 
-
 # ============================================================================
 # Evaluation Utilities
 # ============================================================================
@@ -162,7 +154,6 @@ def most_similar_answer(a: str, answer_set: List[str]) -> str:
     dis = [_lev_distance(a, x) for x in answer_set]
     idx = np.argmin(dis)
     return answer_set[idx]
-
 
 def decoding(true: List[str], pred: List[str], qtype: List[int], res_dict: Dict) -> tuple:
     """Decode predictions and ground truth for metric computation."""
@@ -255,7 +246,6 @@ def decoding(true: List[str], pred: List[str], qtype: List[int], res_dict: Dict)
     
     return y_true, y_pred
 
-
 def compute_metrics(labels: List[int], preds: List[int]) -> tuple:
     """Compute micro and macro F1 scores."""
     if len(labels) == 0:
@@ -263,7 +253,6 @@ def compute_metrics(labels: List[int], preds: List[int]) -> tuple:
     micro_f1 = f1_score(labels, preds, average='micro')
     macro_f1 = f1_score(labels, preds, average='macro')
     return micro_f1, macro_f1
-
 
 # ============================================================================
 # Training and Evaluation Functions
@@ -319,67 +308,6 @@ def train_epoch(
         optimizer.zero_grad(set_to_none=True)
     
     return total_loss / len(dataloader)
-
-
-# def evaluate(
-#     model: LlamaForMatSciSFT,
-#     dataloader: DataLoader,
-#     res_dict: Dict,
-#     tokenizer: Any,
-#     logger: logging.Logger,
-#     args: argparse.Namespace,
-#     log_path: Optional[str] = None,
-# ) -> Dict[str, tuple]:
-#     """Evaluate model on test set."""
-#     model.eval()
-#     logger.info("Starting Evaluation (Generation)...")
-    
-#     if log_path is None:
-#         log_path = "./eval_results.txt"
-    
-#     y_true = defaultdict(list)
-#     y_pred = defaultdict(list)
-    
-#     with torch.no_grad():
-#         for batch in tqdm(dataloader, desc="Eval"):
-#             # Generate
-#             generated_ids = model.generate(batch, max_new_tokens=args.max_new_tokens)
-#             decoded_outputs = tokenizer.batch_decode(generated_ids, skip_special_tokens=True)
-            
-#             # Parse answers
-#             pred_texts = []
-#             for text in decoded_outputs:
-#                 if "### Response:" in text:
-#                     ans = text.split("### Response:")[-1].strip()
-#                 else:
-#                     ans = text.strip()
-#                 pred_texts.append(ans)
-            
-#             real_ans = batch['raw_ans']
-#             qtype = batch['qtype'].numpy().tolist()
-            
-#             # Decode for metrics
-#             decode_true, decode_pred = decoding(real_ans, pred_texts, qtype, res_dict)
-            
-#             for key in decode_true:
-#                 y_true[key] += decode_true[key]
-#             for key in decode_pred:
-#                 y_pred[key] += decode_pred[key]
-    
-#     # Compute and log metrics
-#     results = {}
-#     with open(log_path, "a", encoding="utf-8") as f:
-#         f.write(f"\nEvaluation at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
-#         f.write(f"Args: {args}\n")
-        
-#         for key in y_true:
-#             micro, macro = compute_metrics(y_true[key], y_pred[key])
-#             results[key] = (micro, macro)
-#             log_str = f'task={key} micro-f1={micro:.4f} macro-f1={macro:.4f}'
-#             logger.info(log_str)
-#             f.write(log_str + "\n")
-    
-#     return results
 
 def evaluate(
     model: LlamaForMatSciSFT,
@@ -574,12 +502,10 @@ def get_args() -> argparse.Namespace:
     parser.add_argument('--use_flash_attention', action='store_true', default=True)
     parser.add_argument('--no_flash_attention', dest='use_flash_attention', action='store_false')
     
-    # Output (optional override - 기본값은 기존처럼 모델 경로 기반)
     parser.add_argument('--run_name', type=str, default='',
                         help='Name for this run (used in logging)')
     
     return parser.parse_args()
-
 
 # ============================================================================
 # Main
@@ -630,7 +556,6 @@ def main():
     tokenizer_eval.padding_side = "left"  # For stable generation
     tokenizer_eval.truncation_side = "right"
     
-    # Build dataloaders (DATA_DIR은 utils_llama_sft.py에 하드코딩됨 - 기존 방식 유지)
     logger.info("Building dataloaders...")
     train_loader, test_loader, res_dict = build_dataloader_llama(
         args,
@@ -694,7 +619,6 @@ def main():
             model.model.gradient_checkpointing_enable()
             model.model.config.use_cache = False
             
-            # [Fix] LoRA + Gradient Checkpointing 사용 시 입력에 requires_grad=True 강제 설정 필요
             if hasattr(model.model, "enable_input_require_grads"):
                 model.model.enable_input_require_grads()
             else:
@@ -709,12 +633,10 @@ def main():
     optimizer = torch.optim.AdamW(trainable_params, lr=args.lr)
     logger.info(f"Optimizer initialized with {len(trainable_params)} parameter groups")
     
-    # Setup tensorboard (./runs/ 디렉토리에 저장)
     writer = SummaryWriter(
         log_dir=f"./runs/{run_name}_{args.setting}_{args.train_size}_{time.strftime('%Y%m%d_%H%M%S')}"
     )
     
-    # 결과 저장 경로 설정 (기존 방식: 모델 경로 기반)
     log_path = get_log_txt_path(args.load_weight, args.cpt_adapter_path)
     logger.info(f"Results will be saved to: {log_path}")
     
@@ -748,7 +670,6 @@ def main():
     # Cleanup
     writer.close()
     logger.info("Training completed!")
-
 
 if __name__ == "__main__":
     main()

@@ -10,8 +10,6 @@ from typing import Dict, Any, Iterable, List, Optional
 
 import re
 
-
-
 # =========================
 # Config
 # =========================
@@ -19,13 +17,11 @@ API_KEY_FILE = "api_key.txt"
 DATASETS_BASE = "https://api.semanticscholar.org/datasets/v1"
 DATASET_NAME = "papers"
 
-# ✅ target categories (source 무시, OR 조건)
 # TARGET_CATEGORIES = ["Materials Science", "Chemistry"]
 
 # K_TARGET = 50_000
 # OUTPUT_JSONL = "random_collection_50000_doi.jsonl"
 # META_JSON = "random_collection_50000_doi.meta.json"
-
 
 TARGET_CATEGORIES = [
     "Materials Science",
@@ -41,33 +37,24 @@ K_TARGET = 300_000
 OUTPUT_JSONL = "random_collection_300k_board_doi.jsonl"
 META_JSON = "random_collection_300k_doi.meta.json"
 
-# (옵션) 연도 필터 — 필요하면 True로
 ENABLE_YEAR_FILTER = True
 YEAR_MIN, YEAR_MAX = 1980, 2025
 
-# ✅ DOI 필터 (새로 추가)
 REQUIRE_DOI = True
 
-# ✅ 기존 수집 DOI 제외 필터 (선택적)
-EXCLUDE_EXISTING = True  # True로 설정 시 활성화
-# EXCLUDE_EXISTING_JSONL = "final_random_with_abstract_183202.concate_B.no_doi.jsonl"  # 제외할 DOI가 포함된 JSONL 파일
-EXCLUDE_EXISTING_JSONL = "random_collection_183k_noabs.jsonl"  # 제외할 DOI가 포함된 JSONL 파일
+EXCLUDE_EXISTING = True
+EXCLUDE_EXISTING_JSONL = "random_collection_183k_noabs.jsonl"
 
-
-# 초기 채택 확률(자동 조정 로직 포함이라 대략값으로 시작)
 INITIAL_ACCEPT_PROB = 0.05
 
-# 재현성 seed (같은 release+seed면 같은 샘플)
 HASH_SEED = "seed_17"
 
-# 로그/조정 파라미터
-PRINT_EVERY_KEEP = 5000            # 몇 개 저장할 때마다 출력
-PRINT_EVERY_SEC = 20               # 몇 초마다 한 번 출력
-ADJUST_EVERY_TARGET = 200_000       # target 후보를 이만큼 볼 때마다 accept_prob 조정
+PRINT_EVERY_KEEP = 5000
+PRINT_EVERY_SEC = 20
+ADJUST_EVERY_TARGET = 200_000
 ACCEPT_PROB_MIN = 0.001
 ACCEPT_PROB_MAX = 0.30
 
-# 저장할 필드 (덤프 스키마 소문자 기준)
 # SAVE_KEYS = [
 #     "corpusid", "title", "year", "url", "venue", "journal",
 #     "authors", "publicationdate", "referencecount", "citationcount",
@@ -106,11 +93,9 @@ def norm_doi(x):
     s = s.rstrip(".,;:)]}>\"'")
     return s or None
 
-
-
 def load_excluded_dois(path: str) -> set:
     """
-    ✅ 기존 수집된 논문의 DOI 목록 로드 (정규화 통일)
+    ✅    DOI   ( )
 
     Returns:
         set of normalized DOI strings
@@ -157,7 +142,7 @@ def get_json_with_retry(url: str, headers: Dict[str, str], params: Optional[Dict
 
 def get_fresh_release_and_files() -> (str, List[str]):
     """
-    presigned URL은 만료될 수 있으므로, 매 실행마다 files URL을 새로 받아온다.
+    presigned URL   ,   files URL  .
     """
     keys = load_api_keys(API_KEY_FILE)
     headers = {"x-api-key": random.choice(keys)}
@@ -178,8 +163,8 @@ def get_fresh_release_and_files() -> (str, List[str]):
 
 def stream_gz_jsonl(url: str) -> Iterable[Dict[str, Any]]:
     """
-    .gz JSONL HTTP 스트리밍 파서.
-    400/403 같은 만료 케이스는 상위에서 URL 재발급으로 복구하도록 설계(여기서는 raise).
+    .gz JSONL HTTP  .
+    400/403     URL   ( raise).
     """
     with requests.get(url, stream=True, timeout=120) as r:
         r.raise_for_status()
@@ -203,8 +188,8 @@ TARGET_SET_NORM = {norm(x) for x in TARGET_CATEGORIES}
 def is_target_paper(p: Dict[str, Any]) -> bool:
     """
     s2fieldsofstudy: [{'category': 'Materials Science', 'source': '...'}, ...]
-    - source 무시
-    - category가 TARGET_CATEGORIES 중 하나면 True
+    - source 
+    - category TARGET_CATEGORIES   True
     """
     s2fos = p.get("s2fieldsofstudy")
     if not isinstance(s2fos, list):
@@ -223,7 +208,7 @@ def year_ok(p: Dict[str, Any]) -> bool:
 
 def has_doi(p: Dict[str, Any]) -> bool:
     """
-    ✅ DOI 존재 여부 체크
+    ✅ DOI   
     """
     if not REQUIRE_DOI:
         return True
@@ -235,10 +220,9 @@ def has_doi(p: Dict[str, Any]) -> bool:
     doi = ext.get("DOI") or ext.get("doi")
     return doi is not None and isinstance(doi, str) and len(doi.strip()) > 0
 
-
 def get_normalized_doi(p: Dict[str, Any]) -> Optional[str]:
     """
-    ✅ 논문에서 정규화된 DOI 추출 (정규화 통일)
+    ✅   DOI  ( )
 
     Returns:
         normalized DOI string or None
@@ -252,7 +236,7 @@ def get_normalized_doi(p: Dict[str, Any]) -> Optional[str]:
 
 def stable_u01_from_id(corpusid: Any, seed: str) -> float:
     """
-    corpusid(정수)를 포함한 안정적 해시 -> [0,1)
+    corpusid()    -> [0,1)
     """
     s = f"{seed}|{corpusid}"
     h = hashlib.md5(s.encode("utf-8")).digest()
@@ -261,7 +245,6 @@ def stable_u01_from_id(corpusid: Any, seed: str) -> float:
 
 def slim_record(p: Dict[str, Any]) -> Dict[str, Any]:
     out = {k: p.get(k) for k in SAVE_KEYS if k in p}
-    # DOI 편의 추출 (externalids 키 구조가 소문자/대문자 혼재 가능성 대비)
     ext = out.get("externalids")
     doi = None
     if isinstance(ext, dict):
@@ -287,7 +270,6 @@ def clamp(x: float, lo: float, hi: float) -> float:
 def run():
     release_id, files = get_fresh_release_and_files()
 
-    # ✅ 기존 수집 DOI 로드 (선택적)
     excluded_dois = set()
     if EXCLUDE_EXISTING and EXCLUDE_EXISTING_JSONL:
         excluded_dois = load_excluded_dois(EXCLUDE_EXISTING_JSONL)
@@ -297,14 +279,13 @@ def run():
     seen_total = 0
     seen_target = 0
     seen_target_year = 0
-    seen_target_year_doi = 0  # ✅ DOI 필터 통과한 수
-    excluded_count = 0  # ✅ 기존 DOI로 제외된 수
+    seen_target_year_doi = 0
+    excluded_count = 0
 
     t0 = now()
     last_print_t = t0
     last_seen_total = 0
 
-    # target 후보 기반 확률 자동 조정
     last_adjust_target = 0
 
     print(f"[release] {release_id}")
@@ -327,7 +308,7 @@ def run():
             file_target_year = 0
             file_target_year_doi = 0
             file_kept = 0
-            file_excluded = 0  # ✅ 이 파일에서 제외된 수
+            file_excluded = 0
             file_t0 = now()
 
             print(f"\n==> File {file_idx}/{len(files)} start (accept_prob={accept_prob:.4f})")
@@ -337,25 +318,21 @@ def run():
                     seen_total += 1
                     file_seen += 1
 
-                    # 1) target 판정 (Materials OR Chemistry)
                     if not is_target_paper(p):
                         continue
                     seen_target += 1
                     file_target += 1
 
-                    # 2) 연도 필터(옵션)
                     if not year_ok(p):
                         continue
                     seen_target_year += 1
                     file_target_year += 1
 
-                    # 3) ✅ DOI 필터 (새로 추가)
                     if not has_doi(p):
                         continue
                     seen_target_year_doi += 1
                     file_target_year_doi += 1
 
-                    # 4) ✅ 기존 수집 DOI 제외 (선택적)
                     if excluded_dois:
                         doi = get_normalized_doi(p)
                         if doi and doi in excluded_dois:
@@ -363,7 +340,6 @@ def run():
                             file_excluded += 1
                             continue
 
-                    # 5) 해시 채택
                     cid = p.get("corpusid")
                     if cid is None:
                         continue
@@ -376,7 +352,6 @@ def run():
                     kept += 1
                     file_kept += 1
 
-                    # 진행 출력 (kept 기반)
                     if kept % PRINT_EVERY_KEEP == 0:
                         elapsed = now() - t0
                         rate = (seen_total - last_seen_total) / max(1e-6, (now() - last_print_t))
@@ -391,12 +366,9 @@ def run():
                             f"throughput={fmt_rate(rate)} rec/s | elapsed={fmt_rate(elapsed/60)} min"
                         )
 
-                    # 목표 도달 시 조기 종료
                     if kept >= K_TARGET:
                         break
 
-                    # 6) accept_prob 자동 조정(너무 늦게 모이면 확률 ↑)
-                    # ✅ seen_target_year_doi 기준으로 변경
                     if (seen_target_year_doi - last_adjust_target) >= ADJUST_EVERY_TARGET:
                         last_adjust_target = seen_target_year_doi
                         remaining = K_TARGET - kept
@@ -413,7 +385,6 @@ def run():
                                 accept_prob = new_p
                                 print(f"  [adjust↓] accept_prob -> {accept_prob:.4f} (rough_needed~{rough_needed:.4f})")
 
-                    # 시간 기반 진행 출력
                     if (now() - last_print_t) >= PRINT_EVERY_SEC:
                         elapsed = now() - t0
                         rate = (seen_total - last_seen_total) / max(1e-6, (now() - last_print_t))

@@ -23,7 +23,6 @@ from transformers import BertConfig
 from tqdm import tqdm
 from pathlib import Path
 
-
 class Args(object):
     def __init__(self):
         super().__init__()
@@ -70,7 +69,6 @@ EVEN_SPLIT = args.even_split
 
 param_list = [MAX_LENGTH, HIDDEN_DIM, BATCH_SIZE, N_HEADS, NUM_DECODER_LAYER, EPOCH, LR, LOG_INTERVAL, EXPLANATION, SETTING, TRAIN_SIZE, BASE_MODEL, EXPLANATION_TYPE, EVEN_SPLIT]
 
-
 logger_name = '_'.join([str(x) for x in param_list])
 #time_now = setup_logger('MultiTaskPromptLearning', logger_name, level=logging.INFO, screen=False, tofile=True)
 logger = logging.getLogger('MultiTaskPromptLearning')
@@ -87,15 +85,14 @@ print('using device:', device)
 #     if not load_weight:
 #         return f"./{default}"
 #     p = Path(load_weight)
-#     folder_name = p.parent.name   # pt 파일이 들어있는 폴더명
 #     return f"./{folder_name}.txt"
 
 def get_log_txt_path(load_weight: str, default: str = "temp.txt") -> Path:
     if not load_weight:
-        return Path(default)  # load_weight 없으면 현재 위치에 temp.txt
+        return Path(default)
     p = Path(load_weight).expanduser()
     folder = p.parent
-    return folder / f"{folder.name}.txt"   # 같은 폴더 안에 hop4_yeargap13_topk5.txt
+    return folder / f"{folder.name}.txt"
 
 writer = SummaryWriter()
 def most_similar_answer(a,answer_set):
@@ -207,7 +204,6 @@ def metric(labels,preds):
 #     # f = open("./temp.txt", "a")
 #     # f = open("./temp_sy.txt", "a")
 #     log_path = get_log_txt_path(args.load_weight)
-#     f = open(log_path, "a", encoding="utf-8")  # 없으면 생성, 있으면 이어쓰기
 
 #     total_loss = 0
 #     all_start_time = time.time()
@@ -251,9 +247,8 @@ def metric(labels,preds):
 def test(model, dataloader, criterion, vocab_size, res_dict):
     model.eval()
     
-    # 로그 파일 경로 설정 (main2.py 기존 로직 유지)
     log_path = get_log_txt_path(args.load_weight)
-    f = open(log_path, "a", encoding="utf-8") # 없으면 생성, 있으면 이어쓰기
+    f = open(log_path, "a", encoding="utf-8")
 
     total_loss = 0
     all_start_time = time.time()
@@ -288,20 +283,17 @@ def test(model, dataloader, criterion, vocab_size, res_dict):
     all_end_time = time.time()
     logger.info('test | loss = {} ppl = {} time = {}'.format(avg_loss.item(), ppl, all_end_time-all_start_time))
     
-    # === [Format Updated] main2_eval.py 스타일 적용 ===
     current_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     separator = "=" * 80
     
     f.write(f"\n{separator}\n")
     f.write(f"[EVALUATION REPORT] Date: {current_time}\n")
     f.write(f"Checkpoint  : {args.load_weight}\n")
-    # 학습 설정 기록
     f.write(f"Settings    : Epoch={EPOCH}, Batch={BATCH_SIZE}, LR={LR}, Train_Size={TRAIN_SIZE}, Base={BASE_MODEL}\n")
     f.write(f"{'-' * 80}\n")
     
     task_scores = {}
     
-    # 각 Task별 점수 계산 및 저장
     for key in y_true:
         micro, macro = metric(y_true[key], y_pred[key])
         task_scores[key] = (micro, macro) 
@@ -349,7 +341,6 @@ def test(model, dataloader, criterion, vocab_size, res_dict):
 
     f.write(f"{separator}\n\n")
     f.close()
-
 
 def train(model, dataloader, criterion, vocab_size, optimizer, res_dict, show = True):
     model.train()
@@ -434,7 +425,7 @@ if __name__ == "__main__":
         #params['encoder']  = BertForMaskedLM.from_pretrained(model_name, config=config)
         params['encoder']  = AutoModel.from_pretrained(model_name, config=config)    
 
-    elif (BASE_MODEL=='melt'):
+    elif (BASE_MODEL=='ours'):
         # Load the model configuration from the local file
         
         config_kwargs = {

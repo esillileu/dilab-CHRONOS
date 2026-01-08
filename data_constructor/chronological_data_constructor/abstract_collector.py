@@ -15,7 +15,6 @@ from dataclasses import dataclass, asdict
 from collections import Counter
 
 # ======================================================
-# [설정] 상수 및 API 키 설정 (하드코딩)
 # ======================================================
 CONTACT_EMAIL = "EMAIL"
 
@@ -41,7 +40,7 @@ class ArticleInfo:
     abstract: Optional[str]
 
 class RandomKeyProvider:
-    """파일에서 키를 읽어 Random하게 반환 (Load Balancing)"""
+    """   Random  (Load Balancing)"""
     def __init__(self, path: str, name: str):
         self.keys = []
         self.name = name
@@ -85,7 +84,7 @@ class AbstractDB:
             conn.commit()
 
     def get(self, doi: str) -> Optional[ArticleInfo]:
-        """DB에서 조회. Title과 Abstract가 모두 있을 때만 반환"""
+        """DB . Title Abstract    """
         with self.lock, sqlite3.connect(self.db_path) as conn:
             cur = conn.execute("SELECT title, abstract FROM abstracts WHERE doi = ?", (doi,))
             row = cur.fetchone()
@@ -96,22 +95,20 @@ class AbstractDB:
 
     def upsert(self, info: ArticleInfo):
         """
-        DB 저장 (구형 SQLite 호환)
-        1. INSERT OR IGNORE 시도
-        2. UPDATE 시도 (조건: 기존 Abstract가 비어있거나, 새 Abstract가 더 길 때)
+        DB  ( SQLite )
+        1. INSERT OR IGNORE 
+        2. UPDATE  (:  Abstract ,  Abstract   )
         """
         if not info.title and not info.abstract: return
         
         now = datetime.now().isoformat()
         
         with self.lock, sqlite3.connect(self.db_path) as conn:
-            # 1. 없으면 삽입
             conn.execute("""
                 INSERT OR IGNORE INTO abstracts (doi, title, abstract, updated_at)
                 VALUES (?, ?, ?, ?)
             """, (info.doi, info.title, info.abstract, now))
             
-            # 2. 있으면 조건부 업데이트
             conn.execute("""
                 UPDATE abstracts 
                 SET 
@@ -248,7 +245,6 @@ class AbstractCollector:
         self.db = AbstractDB()
         os.makedirs(self.output_dir, exist_ok=True)
         
-        # 순서: OpenAlex -> Europe PMC -> Elsevier -> S2 -> CORE -> PubMed
         self.api_pipeline = [
             fetch_openalex,
             fetch_europe_pmc,
@@ -282,12 +278,10 @@ class AbstractCollector:
             
             abs_len = len(result.abstract) if result.abstract else 0
             
-            # Case A: 충분히 긴 Abstract 발견 -> 즉시 채택
             if abs_len > 100:
                 self.db.upsert(result)
                 return result
             
-            # Case B: 짧은 Abstract -> 후보군 등록 및 계속 검색
             if best_candidate is None:
                 best_candidate = result
             else:
@@ -295,7 +289,6 @@ class AbstractCollector:
                 if abs_len > current_best_len:
                     best_candidate = result
         
-        # Loop 종료 후 최선책 선택
         if best_candidate:
             self.db.upsert(best_candidate)
             return best_candidate
@@ -322,7 +315,6 @@ class AbstractCollector:
         failed_count = 0
         local_source_counter = Counter()
         
-        # ThreadPool로 병렬 처리
         with open(success_path, 'w', encoding='utf-8') as f_succ, \
              open(failed_path, 'w', encoding='utf-8') as f_fail:
             
@@ -336,7 +328,6 @@ class AbstractCollector:
                         result_info = future.result()
                     except: pass
 
-                    # 성공 판별: Title과 Abstract가 모두 있어야 함
                     if result_info and result_info.title and result_info.abstract:
                         original_node['title'] = result_info.title
                         original_node['abstract'] = result_info.abstract
@@ -348,13 +339,11 @@ class AbstractCollector:
                         f_fail.write(json.dumps(original_node, ensure_ascii=False) + '\n')
                         failed_count += 1
                         
-                    # 간단한 프로그레스 바
                     if (success_count + failed_count) % 10 == 0:
                         print(f"\r   Progress: {success_count + failed_count}/{len(tasks)} (Succ: {success_count})", end="")
 
         duration = time.time() - file_start_time
         
-        # 통계 저장 (메모리 부담 최소화)
         self.file_stats.append({
             'file': filename,
             'success': success_count,
@@ -366,7 +355,7 @@ class AbstractCollector:
         print(f"\n   ✅ Finished {filename}: Success {success_count}, Failed {failed_count} ({duration:.1f}s)")
 
     def generate_report(self):
-        """작업 완료 후 통계 리포트 파일 생성"""
+        """      """
         report_path = os.path.join(self.output_dir, "abstract_collection_report.txt")
         total_duration = time.time() - self.total_start_time
         total_success = sum(s['success'] for s in self.file_stats)
@@ -413,7 +402,6 @@ class AbstractCollector:
         print(f"\n📄 Report generated: {report_path}")
 
     def run(self):
-        # nodes 디렉토리 내 hop_*.jsonl 파일 탐색
         files = sorted([f for f in os.listdir(self.input_dir) if f.startswith("hop_") and f.endswith(".jsonl")])
         print(f"🚀 Found {len(files)} files in {self.input_dir}")
         print(f"💾 Output: {self.output_dir}")
@@ -436,8 +424,7 @@ if __name__ == "__main__":
         collector = AbstractCollector(args.nodes_dir)
         collector.run()
 
-
 """
-# 예시: nodes 디렉토리 경로를 인자로 전달
+# : nodes    
 python abstract_collector.py --nodes_dir ./datasets/5-Hop/hop5_yeargap10_topk5/nodes
 """

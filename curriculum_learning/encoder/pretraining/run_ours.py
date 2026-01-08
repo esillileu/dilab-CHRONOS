@@ -89,13 +89,12 @@ parser.add_argument('--step_batch_size', default = 128, type = int)
 parser.add_argument('--masking_ratio', default=0.4, type=float)
 parser.add_argument('--masking_strategy', default="random", type = str)
 parser.add_argument('--num_epochs', default=3, type=int, help="Total number of training epochs")
-parser.add_argument('--data_path', default="./raw_data/melt/train_data.pkl", type = str)
+parser.add_argument('--data_path', default="./raw_data/train_data.pkl", type = str)
 
 parser.add_argument('--curriculum_num', default=3, type = int)
 parser.add_argument('--raw_masking', default=0.15, type = float)
 parser.add_argument('--save_steps', default=1000, type=int, help="Save checkpoint every k steps")
 parser.add_argument('--model_save_path', default="./pretraining/save_models/", type = str)
-
 
 args = parser.parse_args()
 
@@ -105,7 +104,7 @@ model_name = 'allenai/scibert_scivocab_uncased'
 #model_name = "bert-base-uncased"
 cache_dir = ensure_dir(args.cache_dir) if args.cache_dir else None
 
-writer = SummaryWriter(comment=f" || MELT_128 || {args.batch_size}_{args.lr}_{args.masking_strategy}_{args.masking_ratio}")
+writer = SummaryWriter(comment=f" || ours_128 || {args.batch_size}_{args.lr}_{args.masking_strategy}_{args.masking_ratio}")
 
 #SEED = random.randint(0, 10000)
 SEED = 42
@@ -161,7 +160,6 @@ class MSC_Dataset_for_concept(torch.utils.data.Dataset):
         #return len(self.inp['input_ids'])
         return len(self.inp['input_ids'])
 
-
 def concept_masking(origin_input_ids, input_ids, labels, concept_positions, masking_ratio = 0.4, masked_concept_freq = None):
     batch_size = input_ids.size(0)
     
@@ -197,10 +195,7 @@ def concept_masking(origin_input_ids, input_ids, labels, concept_positions, mask
                     replace = torch.randint(0, 31090, (p[1] - p[0],)).cuda()
                     input_ids[i, p[0] : p[1]] = replace
 
-
     return input_ids, labels, masked_concept_token, concept_masked_position
-
-
 
 def random_masking(origin_input_ids, input_ids, labels, concept_positions, masking_ratio = 0.4, masked_concept_freq = None):
     batch_size = input_ids.size(0)
@@ -228,7 +223,6 @@ def random_masking(origin_input_ids, input_ids, labels, concept_positions, maski
                     input_ids[i, p] = replace
 
     return input_ids, labels, masked_concept_token, concept_masked_position
-
 
 # def concept_masking_curriculum(origin_input_ids, input_ids, labels, concept_positions, mat_dict, masking_ratio = 0.4, masked_concept_freq = None):
 #     batch_size = input_ids.size(0)
@@ -278,7 +272,6 @@ def random_masking(origin_input_ids, input_ids, labels, concept_positions, maski
 #                     replace = torch.randint(0, 31090, (p[1] - p[0],)).cuda()
 #                     input_ids[i, p[0] : p[1]] = replace
 
-
 #     return input_ids, concept_masked_position, masked_concept_token, concept_masked_position
 
         
@@ -300,7 +293,6 @@ optimizer_grouped_parameters = [
 optimizer = torch.optim.AdamW(optimizer_grouped_parameters, lr = args.lr, betas = (0.9, 0.98), eps = 1e-6)
 
 epoch_steps = 0
-# args.curriculum_num을 전체 hop(폴더) 개수로 활용
 for i in range(args.curriculum_num, 0, -1):
     data_path = args.data_path + "/%d/train_data.pkl"%i
     with open(data_path, "rb") as f:  
@@ -329,15 +321,6 @@ scaler = torch.cuda.amp.GradScaler()
 freq_list = []
 wt_list = []
 
-# if "curriculum" in args.masking_strategy:
-#     print("curriculum_rel!")
-#     with open("./raw_data/melt/curriculum_%d.pkl"%args.curriculum_num, "rb") as f:
-#         curriculum_dict = pickle.load(f)
-
-#     for c in curriculum_dict:
-#         print(len(c))
-
-
 masked_concept_freq = None
 LM_LOSS = 0.
 MASK_NUM = 0.
@@ -355,7 +338,6 @@ CONCEPT_MASK_NUM = 0.
 
 while(iteration < total_steps):
     
-    # args.curriculum_num(예: 5)부터 1까지 역순 순회
     for i in range(args.curriculum_num, 0, -1):
         
         data_path = args.data_path + "/%d/train_data.pkl"%i
@@ -446,30 +428,19 @@ while(iteration < total_steps):
                 print(f"save the model: {PATH}")
                 torch.save(model.state_dict(), PATH)
 
-
         if args.masking_strategy == "material":
             current_ratio = args.masking_ratio
         else: # whole strategy
             current_ratio = args.raw_masking
 
-        # # 포맷: ..._step{step}_hop{curr}of{total}.pt
-        # # Tip: '%06d'를 사용하여 6자리 0 패딩을 추가하면 폴더 정렬 시 1000이 900보다 앞에 오는 문제 방지 가능
         # file_name = 'ours_%s_ratio%s_step%06d_hop%dof%d.pt' % (
         #     args.masking_strategy, 
         #     str(round(current_ratio, 2)), 
-        #     int(iteration),      # step (앞으로 이동 & 0 패딩 적용)
-        #     i,                   # 현재 hop (뒤로 이동)
-        #     args.curriculum_num  # 전체 hop
         # )
 
-        # # 포맷: ours_{strategy}_ratio{ratio}_lr{lr}_step{step}_hop{curr}of{total}.pt
         # file_name = 'ours_%s_ratio%s_lr%s_step%06d_hop%dof%d.pt' % (
         #     args.masking_strategy, 
         #     str(round(current_ratio, 2)), 
-        #     str(args.lr),        # Learning Rate 추가 (예: "0.0001" 또는 "5e-05")
-        #     int(iteration),      # step (6자리 0 패딩)
-        #     i,                   # 현재 hop
-        #     args.curriculum_num  # 전체 hop
         # )
 
         # ours_hop_whole_ratio0.15_lr3e-05_step000600_hop3of5.pt

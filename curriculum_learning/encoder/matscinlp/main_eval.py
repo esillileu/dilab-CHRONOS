@@ -34,7 +34,6 @@ class Args(object):
         parser.add_argument('--n_heads', default=8, type=int)
         parser.add_argument('--num_decoder_layer', default=3, type=int)
         
-        # [변경] Probing은 수렴이 빠르므로 5 Epoch 정도면 충분 (속도 향상)
         parser.add_argument('--epoch', default=5, type=int) 
         
         parser.add_argument('--lr', default=2e-5, type=float)
@@ -42,9 +41,7 @@ class Args(object):
         parser.add_argument('--explanation', default=True, action='store_true')
         parser.add_argument('--setting', default='low_resource', type=str)
         
-        # [변경] 학습 데이터 비율 20% 고정
         parser.add_argument('--train_size', default=0.01, type=float) 
-        # [추가] 평가 데이터 비율 20% 고정
         parser.add_argument('--test_size', default=0.99, type=float)
         
         parser.add_argument('--basemodel', default='bert', type=str)
@@ -52,7 +49,6 @@ class Args(object):
         parser.add_argument('--even_split', default=False, action='store_true')
         parser.add_argument('--load_weight', default=None, type=str)
         
-        # [변경] 평가용 스크립트이므로 기본값을 True로 설정 (실수 방지)
         parser.add_argument('--freeze_encoder', default=True, action='store_true', help='Freeze encoder parameters for linear probing')
 
         self.args = parser.parse_args()
@@ -63,7 +59,6 @@ class Args(object):
 
 args = Args().args
 
-# 전역 변수 설정
 MAX_LENGTH = args.max_length
 HIDDEN_DIM = args.hidden_dim
 BATCH_SIZE = args.batch_size
@@ -79,7 +74,7 @@ TEST_SIZE = args.test_size
 BASE_MODEL = args.basemodel
 EXPLANATION_TYPE = args.explanation_type
 EVEN_SPLIT = args.even_split
-FREEZE_ENCODER = args.freeze_encoder # 주의: argparse 구조에 따라 args.freeze_encoder 일수도 있음. 안전하게 확인.
+FREEZE_ENCODER = args.freeze_encoder
 
 param_list = [MAX_LENGTH, HIDDEN_DIM, BATCH_SIZE, N_HEADS, NUM_DECODER_LAYER, EPOCH, LR, LOG_INTERVAL, EXPLANATION, SETTING, TRAIN_SIZE, BASE_MODEL, EXPLANATION_TYPE, EVEN_SPLIT]
 
@@ -99,7 +94,7 @@ def get_log_txt_path(load_weight: str, default: str = "temp.txt") -> Path:
         return Path(default)
     p = Path(load_weight).expanduser()
     folder = p.parent
-    return folder / f"{folder.name}_eval_log.txt" # 로그 파일명 구분
+    return folder / f"{folder.name}_eval_log.txt"
 
 writer = SummaryWriter()
 
@@ -244,7 +239,6 @@ def metric(labels, preds):
 #     all_end_time = time.time()
     
 #     logger.info('test | loss = {} ppl = {} time = {}'.format(avg_loss.item(), ppl, all_end_time - all_start_time))
-#     f.write(f"EVALUATION: {args.load_weight}\n") # 로그에 EVALUATION 명시
 #     for key in y_true:
 #         micro, macro = metric(y_true[key], y_pred[key])
 #         logger.info('task = {} micro-f1 = {} macro-f1 = {}'.format(key, micro, macro))
@@ -296,7 +290,6 @@ def test(model, dataloader, criterion, vocab_size, res_dict):
     f.write(f"\n{separator}\n")
     f.write(f"[EVALUATION REPORT] Date: {current_time}\n")
     f.write(f"Checkpoint  : {args.load_weight}\n")
-    # [수정됨] DecLayer 정보 추가
     f.write(f"Settings    : Epoch={EPOCH}, Batch={BATCH_SIZE}, LR={LR}, Train={TRAIN_SIZE}, Test={TEST_SIZE}, Frozen={args.freeze_encoder}, DecLayer={NUM_DECODER_LAYER}\n")
     f.write(f"{'-' * 80}\n")
     
@@ -412,7 +405,6 @@ def train(model, dataloader, criterion, vocab_size, optimizer, res_dict, show=Tr
         logger.info('task = {} micro-f1 = {} macro-f1 = {}'.format(key, micro, macro))
 
 if __name__ == "__main__":
-    # === [중요] 재현성을 위한 Seed 고정 ===
     SEED = 42
     random.seed(SEED)
     np.random.seed(SEED)
@@ -435,8 +427,7 @@ if __name__ == "__main__":
     params['vocab_size'] = vocab_size
     params['hidden_dim'] = HIDDEN_DIM
     
-    # 모델 로드 로직 (MELT 기준)
-    if (BASE_MODEL == 'melt'):
+    if (BASE_MODEL == 'ours'):
         config_kwargs = {'revision': "main", 'use_auth_token': None}
         model_name_temp = 'm3rg-iitd/matscibert'
         config = AutoConfig.from_pretrained(model_name_temp, **config_kwargs)
@@ -448,27 +439,22 @@ if __name__ == "__main__":
         model_name = args.load_weight
         if model_name:
             print(f">>> Loading Checkpoint: {model_name}")
-            # strict=False는 헤더 불일치 등을 무시하기 위함이나, Encoder 가중치는 들어감
             params['encoder'].load_state_dict(torch.load(model_name), strict=False)
         else:
             print("!!! WARNING: No load_weight provided. Evaluation will be random! !!!")
 
     else:
-        # 다른 모델(bert 등)을 쓸 경우를 위해 기존 로직 유지
         if (BASE_MODEL == 'scibert'):
             params['encoder'] = AutoModel.from_pretrained('allenai/scibert_scivocab_uncased')
         elif (BASE_MODEL == 'bert'):
             params['encoder'] = AutoModel.from_pretrained('google-bert/bert-base-uncased')
         elif (BASE_MODEL == 'dsp'):
-             # ... dsp 관련 로직 ...
              pass
     
     decoder_layer = nn.TransformerDecoderLayer(d_model=HIDDEN_DIM, nhead=N_HEADS, batch_first=True)
     params['decoder'] = nn.TransformerDecoder(decoder_layer, num_layers=NUM_DECODER_LAYER)
     model = LanguageModel(params=params)
 
-    # === [중요] Encoder Freezing 로직 ===
-    # args.freeze_encoder는 위에서 True로 기본값 설정함
     if args.freeze_encoder: 
         print(">>> [Evaluation Mode] Freezing Encoder Parameters...")
         for param in model.encoder.parameters():
@@ -478,7 +464,6 @@ if __name__ == "__main__":
     model.to(device)
     criterion = nn.CrossEntropyLoss()
     
-    # Optimizer는 학습 가능한(requires_grad=True) 파라미터만 갱신 (Decoder만 해당)
     optimizer = torch.optim.AdamW(filter(lambda p: p.requires_grad, model.parameters()), lr=LR)
     
     logger.info(BASE_MODEL)

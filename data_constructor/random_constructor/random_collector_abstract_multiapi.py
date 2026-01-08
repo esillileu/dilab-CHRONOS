@@ -15,7 +15,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import Counter
 
 # ======================================================
-# [설정] 상수 및 API 키 설정 (하드코딩)
 # ======================================================
 CONTACT_EMAIL = "EMAIL"
 
@@ -37,7 +36,7 @@ class ArticleInfo:
     abstract: Optional[str]
 
 class RandomKeyProvider:
-    """파일에서 키를 읽어 Random하게 반환 (Load Balancing)"""
+    """   Random  (Load Balancing)"""
     def __init__(self, path: str, name: str):
         self.keys: List[str] = []
         self.name = name
@@ -82,7 +81,7 @@ class AbstractDB:
             conn.commit()
 
     def get(self, doi: str) -> Optional[ArticleInfo]:
-        """DB에서 조회. Title과 Abstract가 모두 있을 때만 반환"""
+        """DB . Title Abstract    """
         with self.lock, sqlite3.connect(self.db_path) as conn:
             cur = conn.execute("SELECT title, abstract FROM abstracts WHERE doi = ?", (doi,))
             row = cur.fetchone()
@@ -94,9 +93,9 @@ class AbstractDB:
 
     def upsert(self, info: ArticleInfo):
         """
-        DB 저장 (구형 SQLite 호환)
-        1. INSERT OR IGNORE 시도
-        2. UPDATE 시도 (조건: 기존 Abstract가 비어있거나, 새 Abstract가 더 길 때)
+        DB  ( SQLite )
+        1. INSERT OR IGNORE 
+        2. UPDATE  (:  Abstract ,  Abstract   )
         """
         if not info.title and not info.abstract:
             return
@@ -264,7 +263,6 @@ def fetch_pubmed(doi: str) -> Optional[ArticleInfo]:
 class MultiAPICollector:
     def __init__(self):
         self.db = AbstractDB()
-        # 순서 유지: OpenAlex -> EuropePMC -> Elsevier -> S2 -> CORE -> PubMed
         self.api_pipeline = [
             fetch_openalex,
             fetch_europe_pmc,
@@ -290,12 +288,10 @@ class MultiAPICollector:
 
             abs_len = len(result.abstract) if result.abstract else 0
 
-            # Case A: 충분히 긴 Abstract 발견 -> 즉시 채택
             if abs_len > 100:
                 self.db.upsert(result)
                 return result
 
-            # Case B: 짧은 Abstract -> 후보로 저장 후 계속
             if best_candidate is None:
                 best_candidate = result
             else:
@@ -303,7 +299,6 @@ class MultiAPICollector:
                 if abs_len > cur_best_len:
                     best_candidate = result
 
-        # Loop 종료 후 최선책 선택
         if best_candidate:
             self.db.upsert(best_candidate)
             return best_candidate
@@ -347,8 +342,8 @@ def load_pool_records(path: str) -> List[Dict[str, Any]]:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pool_jsonl", required=True)
-    ap.add_argument("--a_output_jsonl", required=True, help="A 코드 결과(이미 채운 파일)")
-    ap.add_argument("--b_output_jsonl", required=True, help="B로 추가 채울 파일(새 파일 생성)")
+    ap.add_argument("--a_output_jsonl", required=True, help="A  (  )")
+    ap.add_argument("--b_output_jsonl", required=True, help="B   (  )")
     ap.add_argument("--target_n", type=int, required=True)
     ap.add_argument("--max_workers", type=int, default=8)
     ap.add_argument("--seed", type=int, default=20251226)
@@ -356,7 +351,6 @@ def main():
 
     random.seed(args.seed)
 
-    # A 결과에서 이미 채운 DOI 수집
     done_dois = load_done_dois(args.a_output_jsonl)
     already = len(done_dois)
     need = max(0, args.target_n - already)
@@ -367,7 +361,6 @@ def main():
         print("Nothing to do.")
         return
 
-    # pool 전체 로드 + 셔플
     pool = load_pool_records(args.pool_jsonl)
     print(f"[pool] loaded={len(pool):,} from {args.pool_jsonl}")
 
@@ -387,7 +380,6 @@ def main():
     t0 = time.time()
     last_log_t = t0
 
-    # inflight 제어 파라미터(너무 크면 메모리/지연 증가)
     INFLIGHT_MAX = args.max_workers * 40
     DRAIN_BATCH = args.max_workers * 20
 
@@ -396,7 +388,6 @@ def main():
 
         def drain_some(limit: int):
             nonlocal kept_b, finished
-            # futures 중 일부만 as_completed로 drain
             keys = list(futures.keys())[:limit]
             for fut in as_completed(keys):
                 base = futures.pop(fut, None)
@@ -443,11 +434,9 @@ def main():
             futures[ex.submit(collector.process_doi, doi)] = rec
             submitted += 1
 
-            # inflight가 커지면 일부 drain
             if len(futures) >= INFLIGHT_MAX:
                 drain_some(DRAIN_BATCH)
 
-            # 주기적 로그
             now = time.time()
             if now - last_log_t >= 15:
                 elapsed = (now - t0) / 60
@@ -459,7 +448,6 @@ def main():
                 )
                 last_log_t = now
 
-        # 남은 futures 전부 drain
         if kept_b < need and futures:
             drain_some(len(futures))
 

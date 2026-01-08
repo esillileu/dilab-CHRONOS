@@ -1,23 +1,18 @@
 #!/bin/bash
-set -e  # 에러 발생 시 스크립트 즉시 중단
+set -e
 
-# [메모리 파편화 방지 환경변수 추가]
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # =========================================================
-# 1. 사용자 설정
 # =========================================================
 
-# [기본 설정]
 CUDA_DEVICE=0
 HF_TOKEN="TOKEN"
 
-# [모델 및 데이터 경로]
 MODEL_NAME="meta-llama/Llama-3.2-1B"
 DATA_PATH="/Top-5/hop5_yeargap10_topk5"
 SAVE_PATH="./pretraining_llama/save_models/CPT_DIR"
 
-# [학습 하이퍼파라미터]
 curriculum_num=5
 NUM_EPOCHS=3
 LR=2e-4
@@ -25,13 +20,11 @@ SEQ_LEN=1024
 MICRO_BATCH_SIZE=8
 GLOBAL_BATCH_SIZE=128
 
-# [학습 모드 선택]
 # 0: Curriculum Learning (CHRONOS)
 # 1: Combined Random (Baseline)
-COMBINE_ALL_HOPS=1      # CHRONOS 방식
+COMBINE_ALL_HOPS=1
 SHUFFLE_HOP_ORDER=1
 
-# [LoRA 설정]
 USE_LORA=1
 LORA_TARGET="attn_mlp"  # "attn" or "attn_mlp"
 LORA_R=32
@@ -39,18 +32,13 @@ LORA_ALPHA=64
 LORA_DROPOUT=0.1
 TRAIN_EMBEDDINGS=0
 
-# [기능 스위치]
 USE_BF16=1
 
 # =========================================================
-# ★★★ Stacked LoRA를 위한 새로운 옵션 ★★★
 # =========================================================
-# 1: Adapter만 저장 (병합 안 함) - SFT에서 Stacked LoRA 사용 시 필수
-# 0: 병합하여 저장
 NO_MERGE_FINAL=1
 
 # =========================================================
-# 2. 인자 구성
 # =========================================================
 
 mkdir -p "$SAVE_PATH"
@@ -71,7 +59,6 @@ ARGS=(
     --seed 42
 )
 
-# 학습 모드 설정
 if [ "$COMBINE_ALL_HOPS" -eq 1 ]; then
     echo ">>> Training Mode: COMBINED (Random Baseline)"
     ARGS+=(--combine_all_hops)
@@ -82,14 +69,12 @@ else
     echo ">>> Training Mode: CURRICULUM (CHRONOS)"
 fi
 
-# BF16 / FP16 설정
 if [ "$USE_BF16" -eq 1 ]; then
     ARGS+=(--bf16)
 else
     ARGS+=(--fp16)
 fi
 
-# LoRA 설정
 if [ "$USE_LORA" -eq 1 ]; then
     echo ">>> LoRA Training Enabled"
     ARGS+=(
@@ -103,7 +88,6 @@ if [ "$USE_LORA" -eq 1 ]; then
         ARGS+=(--train_embeddings)
     fi
     
-    # ★ Stacked LoRA 옵션 ★
     if [ "$NO_MERGE_FINAL" -eq 1 ]; then
         echo ">>> Stacked LoRA Mode: Adapter will be saved WITHOUT merging"
         ARGS+=(--no_merge_final)
@@ -113,7 +97,6 @@ if [ "$USE_LORA" -eq 1 ]; then
 fi
 
 # =========================================================
-# 3. 실행
 # =========================================================
 
 echo "=============================================="

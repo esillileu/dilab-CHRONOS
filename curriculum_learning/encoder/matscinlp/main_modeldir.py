@@ -23,7 +23,6 @@ from transformers import BertConfig
 from tqdm import tqdm
 from pathlib import Path
 
-
 class Args(object):
     def __init__(self):
         super().__init__()
@@ -70,7 +69,6 @@ EVEN_SPLIT = args.even_split
 
 param_list = [MAX_LENGTH, HIDDEN_DIM, BATCH_SIZE, N_HEADS, NUM_DECODER_LAYER, EPOCH, LR, LOG_INTERVAL, EXPLANATION, SETTING, TRAIN_SIZE, BASE_MODEL, EXPLANATION_TYPE, EVEN_SPLIT]
 
-
 logger_name = '_'.join([str(x) for x in param_list])
 #time_now = setup_logger('MultiTaskPromptLearning', logger_name, level=logging.INFO, screen=False, tofile=True)
 logger = logging.getLogger('MultiTaskPromptLearning')
@@ -87,15 +85,14 @@ print('using device:', device)
 #     if not load_weight:
 #         return f"./{default}"
 #     p = Path(load_weight)
-#     folder_name = p.parent.name   # pt 파일이 들어있는 폴더명
 #     return f"./{folder_name}.txt"
 
 def get_log_txt_path(load_weight: str, default: str = "temp.txt") -> Path:
     if not load_weight:
-        return Path(default)  # load_weight 없으면 현재 위치에 temp.txt
+        return Path(default)
     p = Path(load_weight).expanduser()
     folder = p.parent
-    return folder / f"{folder.name}.txt"   # 같은 폴더 안에 hop4_yeargap13_topk5.txt
+    return folder / f"{folder.name}.txt"
 
 writer = SummaryWriter()
 def most_similar_answer(a,answer_set):
@@ -207,7 +204,7 @@ def test(model, dataloader, criterion, vocab_size, res_dict):
     # f = open("./temp.txt", "a")
     # f = open("./temp_sy.txt", "a")
     log_path = get_log_txt_path(args.load_weight)
-    f = open(log_path, "a", encoding="utf-8")  # 없으면 생성, 있으면 이어쓰기
+    f = open(log_path, "a", encoding="utf-8")
 
     total_loss = 0
     all_start_time = time.time()
@@ -310,7 +307,7 @@ def train(model, dataloader, criterion, vocab_size, optimizer, res_dict, show = 
 
 if __name__ == "__main__":
     # train_loader, test_loader, pad_idx, vocab_size, res_dict = build_dataloader(MAX_LENGTH,BATCH_SIZE,explanation=EXPLANATION,setting=SETTING,train_size=TRAIN_SIZE, base_model=BASE_MODEL, explanation_type=EXPLANATION_TYPE, even_split=EVEN_SPLIT)
-    tokenizer_path = args.load_weight if BASE_MODEL in ['dsp', 'melt'] else None
+    tokenizer_path = args.load_weight if BASE_MODEL in ['dsp', 'ours'] else None
     train_loader, test_loader, pad_idx, vocab_size, res_dict = build_dataloader(
         MAX_LENGTH, BATCH_SIZE,
         explanation=EXPLANATION,
@@ -319,7 +316,7 @@ if __name__ == "__main__":
         base_model=BASE_MODEL,
         explanation_type=EXPLANATION_TYPE,
         even_split=EVEN_SPLIT,
-        tokenizer_name_or_path=tokenizer_path,  # ✅ 추가
+        tokenizer_name_or_path=tokenizer_path,
     )
     params = dict()
     params['max_seq_length'] = MAX_LENGTH
@@ -329,16 +326,14 @@ if __name__ == "__main__":
         params['encoder'] = AutoModel.from_pretrained('allenai/scibert_scivocab_uncased')
     elif (BASE_MODEL=='bert'):
         params['encoder'] = AutoModel.from_pretrained('google-bert/bert-base-uncased')
-    elif BASE_MODEL in ['dsp', 'melt']:
-        model_path = args.load_weight  # 예: "/path/to/final_model" 또는 예전 "/path/to/xxx.pt"
+    elif BASE_MODEL in ['dsp', 'ours']:
+        model_path = args.load_weight
         if model_path is None:
-            raise ValueError("--load_weight must be provided for dsp/melt")
+            raise ValueError("--load_weight must be provided for dsp/ours")
 
-        # ✅ 1) HuggingFace save_pretrained() 폴더인 경우 (config.json + pytorch_model.bin ...)
         if os.path.isdir(model_path) and os.path.exists(os.path.join(model_path, "config.json")):
             params['encoder'] = AutoModel.from_pretrained(model_path)
 
-        # ✅ 2) (옵션) 예전 pt state_dict 로드 fallback
         else:
             config_kwargs = {
                 'revision': "main",

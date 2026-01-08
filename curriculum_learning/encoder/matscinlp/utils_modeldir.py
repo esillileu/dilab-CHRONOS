@@ -847,17 +847,15 @@ def build_dataloader(
     base_model='matscibert',
     explanation_type='choice',
     even_split=False,
-    tokenizer_name_or_path=None,   # ✅ 추가
+    tokenizer_name_or_path=None,
 ):
     datasets = ['matscholar.json','sofc_token.json','synthesis_procedures.json','sc_comics.json',
                 'glass_non_glass.json','structured_re.json','synthesis_actions.json','sofc_sent.json']
     lower = True
 
-    # ✅ 1) final_model 폴더 tokenizer를 그대로 쓰고 싶을 때 (최우선)
     if tokenizer_name_or_path is not None:
         tokenizer = AutoTokenizer.from_pretrained(tokenizer_name_or_path)
 
-    # ✅ 2) 기존 basemodel 분기 (조건문 버그 수정: in 사용)
     else:
         if base_model in ['matscibert', 'das', 'ourmatscibert_base', 'our_masked_matscibert', 'difference_masking', 'our_masked_matscibert_0610']:
             tokenizer = AutoTokenizer.from_pretrained("m3rg-iitd/matscibert")
@@ -877,7 +875,6 @@ def build_dataloader(
         else:
             raise ValueError('basemodel invalid!!!')
 
-    # 이하 기존 코드 그대로
     pad_idx = tokenizer.convert_tokens_to_ids('[PAD]')
     vocab_size = tokenizer.vocab_size
     res_dict = {'explanation_type': explanation_type}

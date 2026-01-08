@@ -13,7 +13,6 @@ from typing import List, Dict, Tuple, Optional, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # ======================================================
-# [설정] 상수 및 API 설정
 # ======================================================
 OPENCITATIONS_BASE_URL = "https://opencitations.net/index/coci/api/v1"
 
@@ -25,21 +24,18 @@ SCOPUS_BASE_URL = "https://api.elsevier.com/content/search/scopus"
 # Default Emails (Polite Pool)
 DEFAULT_EMAIL = "EMAIL" 
 
-# [핵심] Scopus API Keys (10 Keys for 10 Threads)
 SCOPUS_KEYS = [
     "key1",
     "key2",
     "key3",
 ]
 
-# DB 설정
 DB_FILENAME = "shared_metadata.db"
 
-# Worker 설정
-MAX_WORKERS_OC = 10       # OpenCitations 병렬 수
-MAX_WORKERS_META = 10     # Metadata API 병렬 수 (Scopus Key 개수와 일치)
-CHUNK_SIZE = 50           # 논문 처리 청크 크기
-BATCH_SIZE = 40           # Metadata API 배치 크기
+MAX_WORKERS_OC = 10
+MAX_WORKERS_META = 10
+CHUNK_SIZE = 50
+BATCH_SIZE = 40
 
 class ProgressTracker:
     def __init__(self, total: int, description: str):
@@ -78,7 +74,6 @@ class SQLiteCache:
 
     def _init_db(self):
         with self.lock, sqlite3.connect(self.db_path) as conn:
-            # cached_refs: Top 30 자식 논문의 {doi, year, citation_count} 리스트(JSON)
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS papers (
                     doi TEXT PRIMARY KEY,
@@ -92,7 +87,7 @@ class SQLiteCache:
             conn.commit()
 
     def get_metadata_map(self, dois: List[str]) -> Dict[str, Dict]:
-        """여러 DOI의 메타데이터(year, cit) 조회"""
+        """ DOI (year, cit) """
         if not dois: return {}
         norm_dois = [d.lower().strip() for d in dois]
         placeholders = ','.join(['?'] * len(norm_dois))
@@ -105,7 +100,7 @@ class SQLiteCache:
         return result
 
     def get_cached_refs(self, doi: str) -> Optional[List[Dict]]:
-        """특정 DOI의 캐싱된 Top-30 References 조회"""
+        """ DOI  Top-30 References """
         doi = doi.lower().strip()
         with self.lock, sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("SELECT cached_refs FROM papers WHERE doi = ?", (doi,))
@@ -117,13 +112,11 @@ class SQLiteCache:
         return None
 
     def upsert_metadata_batch(self, data_list: List[Dict], source: str):
-        """API에서 가져온 메타데이터 대량 저장 (INSERT OR IGNORE -> UPDATE)"""
+        """API     (INSERT OR IGNORE -> UPDATE)"""
         if not data_list: return
         now = datetime.now().isoformat()
         
-        # 1. 메타데이터 업데이트 (year, cit)
         with self.lock, sqlite3.connect(self.db_path) as conn:
-            # DOI가 있으면 year/cit 업데이트, 없으면 삽입. cached_refs는 건드리지 않음.
             conn.executemany("""
                 INSERT INTO papers (doi, year, citation_count, source, updated_at)
                 VALUES (:doi, :year, :citation_count, :source, :updated_at)
@@ -136,7 +129,7 @@ class SQLiteCache:
             conn.commit()
 
     def update_cached_refs(self, parent_doi: str, refs: List[Dict]):
-        """부모 논문의 cached_refs 필드 업데이트 (JSON 덤프)"""
+        """  cached_refs   (JSON )"""
         parent_doi = parent_doi.lower().strip()
         refs_json = json.dumps(refs)
         now = datetime.now().isoformat()
@@ -157,7 +150,6 @@ class MetadataFetcher:
         self.source = source_type
         self.session = session
         
-        # Scopus 10개 Key 순환 (Round-Robin)
         self.scopus_key_iter = cycle(SCOPUS_KEYS)
         self.key_lock = threading.Lock()
         
@@ -249,10 +241,8 @@ class IntegratedHopCollector:
         adapter = requests.adapters.HTTPAdapter(pool_connections=50, pool_maxsize=50, max_retries=1)
         self.session.mount('https://', adapter)
         
-        # Fetcher 설정 (API Source만 전달)
         self.metadata_fetcher = MetadataFetcher(args.api_source, self.session)
         
-        # 출력 디렉토리
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         prefix = "results_resumed" if args.resume else "results"
         self.output_dir = f"{prefix}_{args.api_source}_hop{args.max_hops}_{timestamp}"
@@ -300,11 +290,9 @@ class IntegratedHopCollector:
             for fname in sorted(os.listdir(d)):
                 if not fname.endswith(".jsonl"): continue
                 
-                # 복사 대상 폴더 결정
                 target_sub = "nodes" if "hop_" in fname and "to" not in fname else "edges"
                 shutil.copyfile(os.path.join(d, fname), os.path.join(self.output_dir, target_sub, fname))
                 
-                # Nodes 파일은 메모리 로드
                 if target_sub == "nodes":
                     with open(os.path.join(d, fname), 'r') as f:
                         for line in f:
@@ -372,28 +360,25 @@ class IntegratedHopCollector:
 
     def _process_single_parent(self, parent_doi, next_hop):
         """
-        부모 논문 1개에 대한 처리 (Cache Hit/Miss 로직 포함)
+          1   (Cache Hit/Miss  )
         Return: (EdgeDict, List[NodeDict])
         """
         parent_info = self.visited.get(parent_doi)
         if not parent_info: return None, []
         _, seed_doi, parent_year, _ = parent_info
 
-        # 1. [DB 조회] Cached References 확인
         cached_refs = self.db.get_cached_refs(parent_doi)
         
         top_k_candidates = []
         cache_hit = False
         
         if cached_refs:
-            # 캐시가 있으면, 필터링 조건(Year)을 만족하는지 확인
             filtered_cached = []
             for r in cached_refs:
                 # r = {'doi':.., 'year':.., 'citation_count':..}
                 if self._is_valid_year(parent_year, r.get('year')):
                     filtered_cached.append(r)
             
-            # 필터링 후에도 개수가 충분하거나, 캐시가 30개 미만(원본 부족)이면 Hit
             if len(filtered_cached) >= self.args.max_neighbors:
                 top_k_candidates = filtered_cached[:self.args.max_neighbors]
                 cache_hit = True
@@ -401,10 +386,8 @@ class IntegratedHopCollector:
                 top_k_candidates = filtered_cached
                 cache_hit = True
         
-        # 2. [Cache Miss] API 호출 필요
         raw_ref_count = 0
         if not cache_hit:
-            # 2-1. OpenCitations 호출
             oc_url = f"{OPENCITATIONS_BASE_URL}/references/{parent_doi}"
             try:
                 resp = self.session.get(oc_url, timeout=10)
@@ -418,12 +401,9 @@ class IntegratedHopCollector:
             raw_ref_count = len(ref_dois)
             if not ref_dois: return None, []
             
-            # 2-2. Metadata 확보 (DB -> Missing -> API)
-            # DB 조회
             existing_meta = self.db.get_metadata_map(ref_dois)
             missing_dois = [d for d in ref_dois if d not in existing_meta]
             
-            # API 호출 (Missing 부분만)
             new_meta_map = {}
             if missing_dois:
                 batches = [missing_dois[i:i+BATCH_SIZE] for i in range(0, len(missing_dois), BATCH_SIZE)]
@@ -433,18 +413,14 @@ class IntegratedHopCollector:
                         try:
                             batch_res = f.result() # Scopus 429 raises StopIteration
                             new_meta_map.update(batch_res)
-                        except StopIteration: raise # Main Loop로 전파
+                        except StopIteration: raise
                         except: pass
                 
-                # DB 저장 (Bulk)
                 if new_meta_map:
                     self.db.upsert_metadata_batch(list(new_meta_map.values()), self.args.api_source)
             
-            # 전체 메타데이터 병합
             full_meta = {**existing_meta, **new_meta_map} # {doi: {year, cit}}
             
-            # 2-3. 정렬 및 Top-30 캐싱
-            # 전체 리스트 구성
             all_candidates = []
             for d in ref_dois:
                 m = full_meta.get(d, {})
@@ -454,13 +430,10 @@ class IntegratedHopCollector:
                     'citation_count': m.get('citation_count', 0)
                 })
             
-            # 인용수 내림차순 정렬
             all_candidates.sort(key=lambda x: x['citation_count'], reverse=True)
             
-            # Top 30 DB 저장 (캐시 업데이트)
             self.db.update_cached_refs(parent_doi, all_candidates[:30])
             
-            # 2-4. 최종 Top-K 선정 (필터링 적용)
             valid_candidates = [c for c in all_candidates if self._is_valid_year(parent_year, c['year'])]
             top_k_candidates = valid_candidates[:self.args.max_neighbors]
 
@@ -469,7 +442,6 @@ class IntegratedHopCollector:
 
         if not top_k_candidates: return None, []
 
-        # 3. 결과 생성
         edge = {
             "source": parent_doi,
             "raw_ref_count": raw_ref_count,
@@ -497,12 +469,11 @@ class IntegratedHopCollector:
     
     def generate_final_report(self):
         """
-        [Final Step] 결과 디렉토리를 순회하여 통계 리포트 생성
+        [Final Step]      
         """
         print("\n📊 Generating Final Statistics Report...")
         report_path = os.path.join(self.output_dir, "collection_report.txt")
         
-        # 1. 데이터 집계
         total_papers = 0
         hop_counts = {}       # {hop: count}
         year_counts_per_hop = {} # {hop: {year: count}}
@@ -511,7 +482,6 @@ class IntegratedHopCollector:
         nodes_dir = os.path.join(self.output_dir, "nodes")
         if not os.path.exists(nodes_dir): return
 
-        # 모든 nodes/*.jsonl 파일 순회
         for fname in sorted(os.listdir(nodes_dir)):
             if not fname.endswith(".jsonl"): continue
             
@@ -522,24 +492,18 @@ class IntegratedHopCollector:
                         hop = node.get('hop')
                         year = node.get('year')
                         
-                        # Hop별 카운트
                         hop_counts[hop] = hop_counts.get(hop, 0) + 1
                         total_papers += 1
                         
-                        # 연도별 카운트 (None은 'Unknown'으로 처리)
                         y_key = year if year else 'Unknown'
                         
-                        # Hop별 연도 분포
                         if hop not in year_counts_per_hop: year_counts_per_hop[hop] = {}
                         year_counts_per_hop[hop][y_key] = year_counts_per_hop[hop].get(y_key, 0) + 1
                         
-                        # 전체 연도 분포
                         total_year_counts[y_key] = total_year_counts.get(y_key, 0) + 1
                     except: pass
 
-        # 2. 리포트 작성
         with open(report_path, 'w', encoding='utf-8') as f:
-            # [Section 1] 설정 정보
             f.write("="*60 + "\n")
             f.write(f"🔬 Collection Report\n")
             f.write(f"   Generated at: {datetime.now().isoformat()}\n")
@@ -551,13 +515,11 @@ class IntegratedHopCollector:
                 f.write(f"   • {key:<20}: {value}\n")
             f.write("\n")
             
-            # [Section 2] 전체 요약
             f.write("[2] Total Summary\n")
             f.write("-" * 30 + "\n")
             f.write(f"   • Total Papers Collected : {total_papers:,}\n")
             f.write(f"   • Max Hop Reached        : {max(hop_counts.keys()) if hop_counts else 0}\n\n")
             
-            # [Section 3] Hop별 상세 통계
             f.write("[3] Statistics by Hop\n")
             f.write("-" * 30 + "\n")
             sorted_hops = sorted(hop_counts.keys())
@@ -567,11 +529,9 @@ class IntegratedHopCollector:
                 ratio = (count / total_papers * 100) if total_papers > 0 else 0
                 f.write(f"\n   [Hop {h}] Count: {count:,} ({ratio:.1f}%)\n")
                 
-                # 해당 Hop의 연도 데이터
                 y_data = year_counts_per_hop.get(h, {})
                 self._write_year_stats(f, y_data)
                 
-            # [Section 4] 전체 데이터 연도 통계
             f.write("\n" + "="*60 + "\n")
             f.write("[4] Grand Total Year Distribution\n")
             f.write("="*60 + "\n")
@@ -580,15 +540,13 @@ class IntegratedHopCollector:
         print(f"✅ Report saved to: {report_path}")
 
     def _write_year_stats(self, f, year_data):
-        """연도별 통계 작성 헬퍼 함수 (고정 구간 & 동적 구간)"""
+        """     (  &  )"""
         valid_years = {k: v for k, v in year_data.items() if isinstance(k, int)}
         unknown_count = year_data.get('Unknown', 0)
         
-        # 1) 10년 단위 고정 구간 (Decades)
         f.write("\n      A. Fixed Intervals (Decades)\n")
         f.write("      " + "-"*40 + "\n")
         
-        # 구간 정의
         decades = [
             (2020, 2025, "2020s (Seed)"),
             (2010, 2019, "2010s"),
@@ -601,7 +559,6 @@ class IntegratedHopCollector:
             cnt = sum(v for y, v in valid_years.items() if start <= y <= end)
             f.write(f"      • {start}~{end} ({label:<12}): {cnt:,}\n")
         
-        # 범위 밖 (Older)
         older_cnt = sum(v for y, v in valid_years.items() if y < 1980)
         if older_cnt > 0:
             f.write(f"      • ~1979 (Older)              : {older_cnt:,}\n")
@@ -609,26 +566,21 @@ class IntegratedHopCollector:
         if unknown_count > 0:
             f.write(f"      • Unknown Year               : {unknown_count:,}\n")
 
-        # 2) Dynamic 구간 (max_year_diff 기준)
         gap = self.args.max_year_diff
         if gap:
             f.write("\n      B. Dynamic Intervals (Gap: {})\n".format(gap))
             f.write("      " + "-"*40 + "\n")
             
-            # Seed 구간 고정
             seed_start, seed_end = 2020, 2025
             seed_cnt = sum(v for y, v in valid_years.items() if seed_start <= y <= seed_end)
             f.write(f"      • {seed_start}~{seed_end} (Seed Fixed)   : {seed_cnt:,}\n")
             
             # Dynamic Loop
-            # 시작점: 2019부터 gap만큼 내려감
             curr_high = 2019
             min_year = 1980
             
             while curr_high >= min_year:
                 curr_low = curr_high - gap + 1
-                # 범위가 1980 밑으로 내려가면 1980에서 자름 (혹은 그대로 표기)
-                # 여기선 표기대로 출력
                 
                 cnt = sum(v for y, v in valid_years.items() if curr_low <= y <= curr_high)
                 f.write(f"      • {curr_low:>4}~{curr_high:<4}               : {cnt:,}\n")
@@ -641,13 +593,11 @@ class IntegratedHopCollector:
             for h in range(self.args.start_hop, self.args.max_hops + 1):
                 self.process_hop(h - 1)
                 
-                # 다음 Hop 준비
                 self.current_layer = [d for d, val in self.visited.items() if val[0] == h]
                 if not self.current_layer:
                     print("🛑 No more papers to expand.")
                     break
 
-            # 모든 작업 완료 후 통계 리포트 생성
             self.generate_final_report()
             print("\n🎉 Collection Finished.")
 
@@ -678,19 +628,17 @@ if __name__ == "__main__":
     collector.run()
 
 """
-[사용 예시 (Usage Examples)]
+[  (Usage Examples)]
 
-1. 🟢 OpenAlex 사용
+1. 🟢 OpenAlex 
    python hop_collector.py --input_file ./seeds/hop_0.jsonl --api_source openalex --start_hop 1 --max_hops 2 --max_neighbors 5
 
-
-2. 🟣 Scopus 사용
+2. 🟣 Scopus 
    python hop_collector.py --input_file ./seeds/hop_0.jsonl --api_source scopus --start_hop 1 --max_hops 2
 
-3. 🟠 Crossref 사용
+3. 🟠 Crossref 
    python hop_collector.py --input_file ./seeds/hop_0.jsonl --api_source crossref --start_hop 1 --max_hops 2
 
-
-4. 🔄 작업 재개 (Resume)
+4. 🔄   (Resume)
    python hop_collector.py --input_file ./results_old/nodes/hop_2.jsonl --api_source openalex --start_hop 3 --max_hops 4 --resume
 """

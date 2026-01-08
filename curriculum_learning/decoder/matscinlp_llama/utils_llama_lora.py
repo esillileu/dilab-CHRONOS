@@ -16,7 +16,6 @@ from typing import Dict, List, Optional, Tuple, Any
 from torch.utils.data import Dataset, DataLoader
 from sklearn.model_selection import train_test_split
 
-
 # ============================================================================
 # Constants
 # ============================================================================
@@ -42,7 +41,6 @@ class LlamaDataset(Dataset):
     
     def __len__(self) -> int:
         return len(self.data)
-
 
 # ============================================================================
 # Data Loading Functions (from utils.py)
@@ -92,7 +90,6 @@ def load_matscholar(explanation: int = 0, res_dict: Dict = None, dir_path: str =
                 qtype_list.append(QUESTION_TYPE_DICT['ner'])
     
     return (text_list, question_list, answer_list, qtype_list)
-
 
 def load_sofc_token(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
     path = f'{dir_path}/sofc_token.json'
@@ -166,7 +163,6 @@ def load_sofc_token(explanation: int = 0, res_dict: Dict = None, dir_path: str =
                 qtype_list.append(QUESTION_TYPE_DICT['sf'])
     
     return (text_list, question_list, answer_list, qtype_list)
-
 
 def load_synthesis_procedures(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
     path = f'{dir_path}/synthesis_procedures.json'
@@ -317,7 +313,6 @@ def load_synthesis_procedures(explanation: int = 0, res_dict: Dict = None, dir_p
     
     return (text_list, question_list, answer_list, qtype_list)
 
-
 def load_sc_comics(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
     path = f'{dir_path}/sc_comics.json'
     with open(path) as f:
@@ -467,13 +462,11 @@ def load_sc_comics(explanation: int = 0, res_dict: Dict = None, dir_path: str = 
     
     return (text_list, question_list, answer_list, qtype_list)
 
-
 def load_glass(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
     path = f'{dir_path}/glass_non_glass.json'
     df = pd.read_json(path, orient='split')
     text_list, question_list, answer_list, qtype_list = [], [], [], []
     
-    # [수정됨] 기존 utils.py와 동일하게 'Abstract', 'Label' 컬럼 사용
     texts = df['Abstract'].tolist()
     labels = df['Label'].tolist()
     
@@ -507,9 +500,7 @@ def load_glass(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFA
     
     return (text_list, question_list, answer_list, qtype_list)
 
-
 def load_re(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
-    # [Fix] JSON Lines 파일이므로 read_json 대신 줄 단위 처리가 필요함
     path = f'{dir_path}/structured_re.json'
     with open(path, "r", encoding="utf-8") as f:
         data = f.read().strip().split('\n')
@@ -523,7 +514,6 @@ def load_re(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT
         line = data[idx]
         j = json.loads(line)
         exp_text = j['sentText']
-        # 예시 생성을 위한 첫 번째 관계 추출
         if j['relationMentions']:
             rel = j['relationMentions'][0]
             exp_span = f"{rel['arg1Text']},{rel['arg2Text']}"
@@ -555,7 +545,6 @@ def load_re(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT
                             f'3. example: {exp_text} relation classification \t {exp_span} answer: {exp_label}'
                         )
                     except:
-                        # 예시가 제대로 생성되지 않은 경우 fallback
                         question_list.append(
                             f'relation classification\t{",".join(args)} 1. schema: <relation type> 2. choices{exp_t}'
                         )
@@ -566,9 +555,7 @@ def load_re(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT
     
     return (text_list, question_list, answer_list, qtype_list)
 
-
 def load_synthesis_actions(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
-    # [Fix] 일반 JSON 포맷이므로 pd.read_json(orient='split') 대신 json.load 사용
     path = f'{dir_path}/synthesis_actions.json'
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -621,13 +608,11 @@ def load_synthesis_actions(explanation: int = 0, res_dict: Dict = None, dir_path
     
     return (text_list, question_list, answer_list, qtype_list)
 
-
 def load_sofc_sent(explanation: int = 0, res_dict: Dict = None, dir_path: str = DEFAULT_DIR_PATH) -> Tuple:
     path = f'{dir_path}/sofc_sent.json'
     df = pd.read_json(path, orient='split')
     text_list, question_list, answer_list, qtype_list = [], [], [], []
     
-    # [수정됨] 기존 utils.py와 동일하게 'sents', 'sent_labels' 컬럼 사용
     sents = df['sents'].tolist()
     labels = df['sent_labels'].tolist()
     
@@ -660,7 +645,6 @@ def load_sofc_sent(explanation: int = 0, res_dict: Dict = None, dir_path: str = 
         qtype_list.append(QUESTION_TYPE_DICT['pc'])
     
     return (text_list, question_list, answer_list, qtype_list)
-
 
 # ============================================================================
 # Data Formatting Functions
@@ -708,7 +692,6 @@ def format_data(
         df['answers'] = df['answers'].apply(lambda x: x.lower())
     
     return df
-
 
 def get_res_dict(df: pd.DataFrame) -> Dict:
     """Build result dictionary with answer mappings for each task type."""
@@ -761,7 +744,6 @@ def get_res_dict(df: pd.DataFrame) -> Dict:
             res_dict['sf_type_dict'] = answer_map
     
     return res_dict
-
 
 # ============================================================================
 # Data Splitting Functions (Enhanced with test_size support)
@@ -840,7 +822,6 @@ def split_data_fixed(
         test_df = df.iloc[test_indices].reset_index(drop=True)
     
     return train_df, test_df
-
 
 def split_data(
     df: pd.DataFrame,
@@ -990,13 +971,11 @@ def split_data(
     
     return train_df, test_df
 
-
 # ============================================================================
 # Tokenization Functions (for Llama)
 # ============================================================================
 
 PROMPT_TEMPLATE = "### Instruction:\n{question}\n\n### Input:\n{text}\n\n### Response:\n"
-
 
 def tokenize_llama(
     df: pd.DataFrame,
@@ -1094,7 +1073,6 @@ def tokenize_llama(
     
     return dataset
 
-
 # ============================================================================
 # DataLoader Builder
 # ============================================================================
@@ -1118,7 +1096,7 @@ def build_dataloader_llama(
         train_loader, test_loader, res_dict
     
     Note:
-        DATA_DIR is hardcoded in DEFAULT_DIR_PATH (기존 방식 유지)
+        DATA_DIR is hardcoded in DEFAULT_DIR_PATH (  )
     """
     datasets = [
         'matscholar.json', 'sofc_token.json', 'synthesis_procedures.json',
@@ -1127,7 +1105,6 @@ def build_dataloader_llama(
     ]
     tasks = [0, 1, 2, 3, 4, 5, 6]
     
-    # 1. Load and format data (DEFAULT_DIR_PATH 사용 - 기존 방식)
     res_dict = {'explanation_type': args.explanation_type}
     df = format_data(datasets, tasks, explanation=True, res_dict=res_dict, lower=True, dir_path=DEFAULT_DIR_PATH)
     
