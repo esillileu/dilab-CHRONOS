@@ -1,6 +1,6 @@
 # CHRONOS: Chronology-Grounded Continued Pre-training
 
-Official implementation of **CHRONOS: Chronology-Grounded Continued Pre-training for Language Model Adaptation to Materials Science** (Submitted to ACL 2026).
+Official implementation of **CHRONOS: Chronology-Grounded Continued Pre-training for Language Model Adaptation to Materials Science** (EMNLP 2026).
 
 ## 📖 Abstract
 **CHRONOS** adapts Large Language Models (LLMs) to the materials science domain by explicitly considering the cumulative nature of scientific knowledge. We propose:
