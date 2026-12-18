@@ -24,7 +24,7 @@ QUESTION_TYPE_DICT = {'ner': 0, 'pc': 1, 'rc': 2, 'ee': 3, 'sar': 4, 'sc': 5, 's
 DEFAULT_SAMPLE_NUM = 2
 
 # Default dataset directory - can be overridden via argument
-dir_path = './dataset'
+DEFAULT_DIR_PATH = './dataset'
 
 # ============================================================================
 # Dataset Class
